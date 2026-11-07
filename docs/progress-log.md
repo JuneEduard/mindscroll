@@ -7,6 +7,46 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Note-authoring redesign and verification (08 Nov)
+
+- **Editor redesign:** `NoteEditorScreen` now follows the archived Figma
+  layout in the Midnight Violet dark theme, with **No folder** as the default,
+  optional folder selection, live word count, save-in-place confirmation and a
+  Quill toolbar for inline and block formats. Other screens and the Figma
+  archive were not changed.
+- **Dependency:** `flutter_quill: ^11.5.1` resolved to **11.6.0**;
+  Flutter/Quill localization delegates are registered in `lib/main.dart`.
+- **Persistence:** notes carry nullable `folderId` and `contentJson` in
+  addition to the plain-text body. Quill Delta JSON preserves formatting;
+  SQLite **schema v4** adds `folder_id` (`ON DELETE SET NULL`) and
+  `content_json`. Folder deletion preserves notes as No folder, and the v3→v4
+  migration retains existing note fields.
+- **Host checks:**
+  - `/c/Projects/flutter_sdk/flutter/bin/dart format --output=none --set-exit-if-changed lib test`
+    — **20 files, 0 changes** after a formatting-only wrap in
+    `test/note_controller_test.dart`.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` — **No issues found!**
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **32/32 passing**.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
+    — succeeded (`app-profile.apk`, 30.1 MB).
+- **Android 15 device evidence (2201122G):** installed with
+  `adb -s 'adb-9eb0028f-52LqU1 (2)._adb-tls-connect._tcp' install -r build/app/outputs/flutter-apk/app-profile.apk`.
+  The pre-launch database was v3 with one existing note and two folders;
+  relaunch produced v4 columns while the SHA-256 of all legacy note fields
+  remained `a9abab33a9231451c8d088f6c93d176ac307d04f325b4f4b9e03d96255e50e30`.
+  Created `Task4 Rich Note` in COMP4521 with three words, bold on “block” and
+  a heading block. Two saves reused note ID `note-1794077465749354` (two total
+  notes, no duplicate); reopening retained content, folder and formatting.
+  Deleted only this verification note; final database contained the original
+  note with the same legacy-field hash. Filtered Flutter/AndroidRuntime error
+  logs were empty.
+- **Follow-up concern:** ADB text injection into the Quill body lost focus
+  after the first character, sending later characters to the title, and the
+  IME obscured the toolbar. Verification used focus navigation, one-character
+  body entry, text selection and hiding the IME before toolbar actions. This
+  needs manual reproduction and a product fix if confirmed; it was not changed
+  in this documentation task.
+
 ## Sprint 3 (11 Nov – 17 Nov) — Notes; PDF/AI deferred
 
 > Scope decision (user): skip PDF extraction and AI question generation for

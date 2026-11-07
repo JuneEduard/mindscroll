@@ -55,7 +55,7 @@ mechanisms), stays free, and adds AI-assisted question generation.
 | Offline SQLite storage (survives app restart) | ✅ Implemented (Sprint 2) |
 | Session summary end screen (score, time, review missed) | ✅ Implemented (Sprint 2) |
 | MCQ + True/False question authoring | ✅ Implemented (Sprint 2) |
-| Standalone notes: create/edit/delete, plain text | ✅ Implemented (Sprint 3) |
+| Optional-folder rich-text notes: create/edit/delete, save in place | ✅ Implemented (Sprint 3) |
 | PDF text extraction | 🔜 Sprint 3 (deferred) |
 | AI question generation (DeepSeek-compatible API) | 🔜 Sprint 3 (deferred) |
 | Daily streak tracking logic | 🔜 Sprint 4 |
@@ -70,9 +70,10 @@ mechanisms), stays free, and adds AI-assisted question generation.
    ring, answered count, time, review-missed list, restart).
 3. **Study Set Creation** — manual authoring of MCQ and True/False questions,
    answer keys and explanations (`set_editor.dart`).
-4. **Notes** — standalone plain-text notes (bottom-nav tab) with create, edit
-   and delete; intended as future AI generation input. Folder linking planned
-   later.
+4. **Notes** — rich-text notes with optional folder assignment (**No folder**
+   is the default), bold/italic/heading/list/code formatting, word count and
+   save status. Save updates the same note without leaving the editor; notes
+   can be reopened, edited and deleted.
 
 ## Tech Stack & Architecture
 
@@ -89,11 +90,15 @@ mechanisms), stays free, and adds AI-assisted question generation.
     correctness, haptics trigger point and explanation visibility.
   - *Models* (`lib/models/`) — `Question`, `StudySet`, `StudyFolder`, `Note`.
   - *Local data* (`lib/data/`) — SQLite (sqflite) repository behind an
-    interface; schema v3 (folders/sets/questions with FK cascade + MCQ/T/F
-    question types + standalone notes; v1→v2→v3 migrations), first-launch
-    seed. `Shared Preferences` planned for settings/streaks *(Sprint 4)*.
+    interface; schema v4 (folders/sets/questions with FK cascade + MCQ/T/F
+    question types + optional-folder rich-text notes; chained v1→v4
+    migrations), first-launch seed. Note Delta JSON and plain-text snapshots
+    are stored together. `Shared Preferences` planned for settings/streaks
+    *(Sprint 4)*.
   - *External services* — DeepSeek-compatible AI API, OS file picker
     *(Sprint 3)*.
+- **Rich text:** `flutter_quill` 11.6.0 with Flutter/Quill localization
+  delegates; documents persist as Quill Delta JSON.
 - **No third-party state-management packages** — native `StatefulWidget` /
   `ChangeNotifier` only.
 
@@ -104,7 +109,7 @@ lib/
 ├── main.dart                  # App entry, wires in the theme + library
 ├── theme/mindscroll_theme.dart # Midnight Violet M3 ColorScheme + theme
 ├── models/questions.dart      # Question, StudySet, StudyFolder, StudySetSource
-├── models/note.dart           # Standalone note (plain text, timestamps)
+├── models/note.dart           # Rich note (Delta JSON, optional folder, timestamps)
 ├── controllers/
 │   ├── quiz_controller.dart   # Per-set quiz engine (selection lock, haptics)
 │   └── library_controller.dart # Shared folder/set library (ChangeNotifier)
@@ -146,14 +151,17 @@ flutter run --profile
 
 ```bash
 flutter analyze   # static analysis (0 issues expected)
-flutter test      # 23 tests: design render, sheet-cancel regression, folder
-                  # navigation/creation, set & folder edit/delete flows,
-                  # question editor add/delete (MCQ + True/False), session
-                  # summary (metrics, review-missed, restart), notes tab
-                  # create/edit/delete, reel regression, plus SQLite
-                  # persistence round-trips and v1→v2 / v2→v3 schema
-                  # migrations (sqflite_common_ffi on the host)
+flutter test      # 32 tests: existing dashboard/folder/set/question/reel flows,
+                  # note create/edit/delete, rich formatting and toolbar state,
+                  # stable repeated/concurrent saves, controller folder behavior,
+                  # SQLite round-trips and v1→v4 migrations (sqflite_common_ffi
+                  # on the host)
 ```
+
+The Android profile flow was also checked on device for v3→v4 preservation,
+optional folder assignment, formatting, save-in-place and reopen persistence.
+An ADB-driven Quill focus/IME concern remains documented in
+`docs/progress-log.md` for manual follow-up.
 
 ## Roadmap (proposal schedule)
 

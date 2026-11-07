@@ -29,7 +29,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 5/5 passing), so any later failure is clearly
+   `flutter test` (currently 32/32 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -44,51 +44,66 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 01:15 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `master` — Sprint 2 complete + session summary + T/F +
-  standalone notes committed (not pushed; ahead of `origin/master`)
-- **Working tree:** clean
-- **Verification (2026-11-08 01:00–01:15 HKT):**
-  - `flutter analyze` — no issues
-  - `flutter test` — **23/23 passing**
-  - On-device (Android 15, profile build): Notes tab + editor render, note
-    created via adb input and listed ("Edited today"); v2→v3 migration ran
-    in place on the installed app without data loss. (A test note titled
-    "Device%20test%20note" remains on the device — safe to delete.)
-- **Sprint status:** Sprint 1 + 2 complete. Sprint 3 PARTIAL — notes done;
+- **Last updated:** 2026-11-08 02:54 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `feature/note-authoring` — note-authoring Tasks 1–4
+  complete; documentation committed locally, not pushed.
+- **Working tree:** seven pre-existing generated platform registrant files
+  remain modified; no temporary verification artifacts remain.
+- **Verification (2026-11-08 02:40–02:54 HKT):**
+  - Dart format check — 20 files, 0 changes after one test-only format wrap.
+  - `flutter analyze` — no issues; `flutter test` — **32/32 passing**.
+  - Android 15 (2201122G) profile APK build/install succeeded. Real v3→v4
+    upgrade preserved the existing note (matching legacy-field SHA-256);
+    folder + bold/heading Delta survived save-twice/reopen without duplicates.
+    The Task 4 verification note was deleted; the older device note remains.
+- **Sprint status:** Sprint 1 + 2 complete. Sprint 3 PARTIAL — rich notes done;
   PDF extraction + AI generation **deferred by user decision** (not
   cancelled). Sprint 4 (streaks, 18–27 Nov) not started.
 
 ## Current focus / open items
 
-- Notes: standalone `Note` model (real `createdAt`/`updatedAt`), schema
-  **v3** (`notes` table), repository + `LibraryController` CRUD,
-  `lib/views/notes_screen.dart` (tab body + `NoteEditorScreen`). Dashboard
-  bottom-nav index 1 swaps the body in place; index 2 (Import PDF) is still
-  a placeholder snackbar.
-- `StudySet.lastReviewed` is still a display string; Sprint 4 should migrate
-  to a real timestamp column (schema v4) for relative formatting + streaks.
-  Attempt history table also deferred to Sprint 4.
-- No known code-level blockers.
+- Notes use nullable folder assignment (**No folder** default), Quill Delta
+  JSON plus plain-text body, SQLite **schema v4**, and save-in-place updates.
+  Folder deletion preserves notes and nulls their folder IDs.
+- **Editor concern:** during ADB verification, body text injection lost focus
+  after its first character and the IME obscured the toolbar. Reproduce
+  manually and fix in a follow-up if confirmed; no UI fix belongs to Task 4.
+- `StudySet.lastReviewed` is still a display string; a future timestamp
+  migration must use schema v5. Attempt history remains deferred to Sprint 4.
+- Dashboard bottom-nav index 2 (Import PDF) is still a placeholder snackbar.
 
 ## Next steps
 
-1. Push `master` if the user wants.
+1. Reproduce and resolve the Quill focus/IME concern before calling the editor
+   fully device-verified for normal typing.
 2. Remaining Sprint 3 scope when the user wants it: PDF text extraction +
    DeepSeek-compatible AI question generation (emit MCQ and T/F; review
-   generated questions via the existing set editor before saving). Notes
-   can serve as generation input.
-3. Later: move notes into folders / create notes directly inside folders
-   (user explicitly deferred this).
+   generated questions via the existing set editor before saving).
+3. Push `feature/note-authoring` only if the user wants.
 
 ## Environment notes
 
 - Flutter SDK: `C:\Projects\flutter_sdk\flutter` (Windows, Git Bash shell)
-- Target device: Android, wireless adb (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`)
+- Target device: Android 15, wireless adb
+  (`adb-9eb0028f-52LqU1 (2)._adb-tls-connect._tcp`).
 - Standard checks: `flutter analyze`, `flutter test`; use `flutter run --profile`
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 02:54 HKT — Kimi Code CLI (rich notes verification)
+
+- Ran `/c/Projects/flutter_sdk/flutter/bin/dart format --output=none --set-exit-if-changed lib test`,
+  `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` and
+  `/c/Projects/flutter_sdk/flutter/bin/flutter test`: clean; **32/32 tests**.
+- Built with `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`;
+  installed `app-profile.apk` in place on the wireless Android 15 device.
+- Verified a real v3 database upgraded to v4 with unchanged legacy note data;
+  exercised No folder default, folder choice, title/body, bold + heading,
+  save status, two saves with one stable ID, and reopen persistence. Deleted
+  only `Task4 Rich Note`; final DB contains the original note only.
+- Open concern: Quill body input lost focus under ADB text injection and the
+  IME covered the toolbar. Documented for follow-up; no product code changed.
 
 ### 2026-11-08 01:15 HKT — Kimi Code CLI (standalone notes)
 
