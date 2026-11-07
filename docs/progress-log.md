@@ -11,10 +11,11 @@
 
 ### ✅ Task 2.2 — SQLite Offline Storage (`lib/data/`)
 
-- **Schema v1** (`sqlite_library_repository.dart`): `folders` → `study_sets`
+- **Schema** (`sqlite_library_repository.dart`): `folders` → `study_sets`
   → `questions` with foreign keys and `ON DELETE CASCADE`; question options
   stored as JSON; `created_at` orders sets most-recent-first; `PRAGMA
-  foreign_keys = ON` per connection via `onConfigure`.
+  foreign_keys = ON` per connection via `onConfigure`. (v1 shipped first;
+  v2 added the question `type` column — see the T/F follow-up below.)
 - **Repository pattern**: `LibraryRepository` interface with two
   implementations — `SqliteLibraryRepository` (sqflite, production) and
   `InMemoryLibraryRepository` (hermetic widget tests). The Sprint 1 mock
@@ -66,16 +67,34 @@
   the dashboard tile updates live. (Still a display string; a real timestamp
   column is Sprint 4 / schema v2.)
 
+### ✅ Follow-up: True/False Question Type
+
+- `Question.type` (`QuestionType.mcq` / `QuestionType.trueFalse`); T/F
+  questions carry exactly two options (`["True", "False"]`, correctIndex
+  0/1), so the reel feed and session summary needed no changes.
+- **Schema v2**: `questions.type TEXT NOT NULL DEFAULT 'mcq'`, with an
+  `onUpgrade` migration (`ALTER TABLE … ADD COLUMN`) so existing v1 installs
+  keep their data; migration covered by a host-side test that builds a v1
+  database by hand and reopens it through the repository.
+- Editor form: question-type `SegmentedButton`; T/F hides the four option
+  fields (validation only requires the prompt) and swaps the correct-answer
+  selector to True/False; switching from MCQ resets an out-of-range correct
+  index. Question tiles show a `· T/F` suffix and "Answer: True/False".
+- Fixed the latent RangeError when re-editing a 2-option question (option
+  controllers now guard on the existing list's length); regression-tested.
+
 ### Verification (Sprint 2 final state)
 
 - `flutter analyze` — **No issues found!**
-- `flutter test` — **16/16 passing**: the 5 Sprint 1 tests (re-based onto the
+- `flutter test` — **20/20 passing**: the 5 Sprint 1 tests (re-based onto the
   seeded in-memory repository) + rename set, delete set, folder cascade
   delete, add question, delete question, 2 SQLite persistence round-trips,
   3 session-summary widget flows (summary metrics, review-missed jump,
-  restart) and a `markReviewed` write-through test.
+  restart), a `markReviewed` write-through test, T/F create + re-edit, T/F
+  reel rendering, T/F SQLite round-trip, and the v1→v2 migration test.
 - On-device profile-build smoke test (Android 15, wireless adb): first-launch
-  DB seed + dashboard render + force-stop/relaunch persistence verified.
+  DB seed + dashboard render + force-stop/relaunch persistence verified;
+  v1→v2 migration verified by upgrading the installed app in place.
 
 ## Sprint 1 (28 Oct – 03 Nov)
 
@@ -216,7 +235,11 @@
   question, per-session results/timing in `QuizController`, score ring +
   answered/time metrics, review-missed jump-back, restart, and
   `markReviewed` write-through to SQLite.
-- Verification: `flutter analyze` (0 issues), `flutter test` (16/16),
+- Added the True/False question type: `QuestionType` in the model, schema v2
+  with an onUpgrade migration, type selector + T/F-specific form in the
+  question editor, and tests (T/F create/re-edit, reel rendering, SQLite
+  round-trip, v1→v2 migration).
+- Verification: `flutter analyze` (0 issues), `flutter test` (20/20),
   on-device profile-build smoke test.
 
 ### Sprint 1 (28 Oct – 03 Nov)

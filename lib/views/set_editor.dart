@@ -237,7 +237,8 @@ class _QuestionTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Q$number · ${question.category}',
+                  'Q$number · ${question.category}'
+                  '${question.type == QuestionType.trueFalse ? ' · T/F' : ''}',
                   style: inter(
                     color: colors.onSurfaceVariant,
                     fontSize: 11,
@@ -257,7 +258,9 @@ class _QuestionTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Answer: ${String.fromCharCode(65 + question.correctIndex)}',
+                  question.type == QuestionType.trueFalse
+                      ? 'Answer: ${question.options[question.correctIndex]}'
+                      : 'Answer: ${String.fromCharCode(65 + question.correctIndex)}',
                   style: inter(
                     color: colors.primary,
                     fontSize: 12,
@@ -312,12 +315,18 @@ class _QuestionEditScreenState extends State<QuestionEditScreen> {
   );
   late final List<TextEditingController> _optionControllers = [
     for (var i = 0; i < 4; i++)
-      TextEditingController(text: widget.existing?.options[i] ?? ''),
+      TextEditingController(
+        // T/F questions only have 2 options — leave C/D empty.
+        text: (widget.existing != null && widget.existing!.options.length > i)
+            ? widget.existing!.options[i]
+            : '',
+      ),
   ];
   late final _explanationController = TextEditingController(
     text: widget.existing?.explanation ?? '',
   );
   late int _correctIndex = widget.existing?.correctIndex ?? 0;
+  late QuestionType _type = widget.existing?.type ?? QuestionType.mcq;
 
   @override
   void dispose() {
@@ -331,14 +340,21 @@ class _QuestionEditScreenState extends State<QuestionEditScreen> {
   }
 
   void _save() {
+    final isTrueFalse = _type == QuestionType.trueFalse;
     final prompt = _promptController.text.trim();
-    final options = [for (final c in _optionControllers) c.text.trim()];
-    if (prompt.isEmpty || options.any((o) => o.isEmpty)) {
+    final options = isTrueFalse
+        ? const ['True', 'False']
+        : [for (final c in _optionControllers) c.text.trim()];
+    if (prompt.isEmpty || (!isTrueFalse && options.any((o) => o.isEmpty))) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Fill in the question and all four options'),
+          SnackBar(
+            content: Text(
+              isTrueFalse
+                  ? 'Fill in the question'
+                  : 'Fill in the question and all four options',
+            ),
           ),
         );
       return;
@@ -352,6 +368,7 @@ class _QuestionEditScreenState extends State<QuestionEditScreen> {
             ? 'General'
             : _categoryController.text.trim(),
         prompt: prompt,
+        type: _type,
         options: options,
         correctIndex: _correctIndex,
         explanation: _explanationController.text.trim(),
@@ -393,6 +410,28 @@ class _QuestionEditScreenState extends State<QuestionEditScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
+            _FieldLabel('Question type'),
+            SegmentedButton<QuestionType>(
+              segments: const [
+                ButtonSegment(
+                  value: QuestionType.mcq,
+                  label: Text('Multiple choice'),
+                ),
+                ButtonSegment(
+                  value: QuestionType.trueFalse,
+                  label: Text('True or false'),
+                ),
+              ],
+              selected: {_type},
+              onSelectionChanged: (selection) => setState(() {
+                _type = selection.first;
+                // T/F only has indices 0/1 — reset an out-of-range MCQ pick.
+                if (_type == QuestionType.trueFalse && _correctIndex > 1) {
+                  _correctIndex = 0;
+                }
+              }),
+            ),
+            const SizedBox(height: 20),
             _FieldLabel('Category (optional)'),
             TextField(
               controller: _categoryController,
@@ -409,22 +448,31 @@ class _QuestionEditScreenState extends State<QuestionEditScreen> {
               decoration: decoration('What do you want to ask?'),
             ),
             const SizedBox(height: 20),
-            _FieldLabel('Options'),
-            for (var i = 0; i < 4; i++) ...[
-              TextField(
-                controller: _optionControllers[i],
-                textCapitalization: TextCapitalization.sentences,
-                decoration: decoration('Option ${String.fromCharCode(65 + i)}'),
-              ),
-              if (i != 3) const SizedBox(height: 10),
+            if (_type == QuestionType.mcq) ...[
+              _FieldLabel('Options'),
+              for (var i = 0; i < 4; i++) ...[
+                TextField(
+                  controller: _optionControllers[i],
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: decoration(
+                    'Option ${String.fromCharCode(65 + i)}',
+                  ),
+                ),
+                if (i != 3) const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 20),
             ],
-            const SizedBox(height: 20),
             _FieldLabel('Correct answer'),
             SegmentedButton<int>(
-              segments: [
-                for (var i = 0; i < 4; i++)
-                  ButtonSegment(value: i, label: Text('ABCDEFGH'[i])),
-              ],
+              segments: _type == QuestionType.trueFalse
+                  ? const [
+                      ButtonSegment(value: 0, label: Text('True')),
+                      ButtonSegment(value: 1, label: Text('False')),
+                    ]
+                  : [
+                      for (var i = 0; i < 4; i++)
+                        ButtonSegment(value: i, label: Text('ABCDEFGH'[i])),
+                    ],
               selected: {_correctIndex},
               onSelectionChanged: (selection) =>
                   setState(() => _correctIndex = selection.first),

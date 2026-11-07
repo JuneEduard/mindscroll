@@ -4,6 +4,7 @@ import 'package:mindscroll/controllers/library_controller.dart';
 import 'package:mindscroll/data/library_repository.dart';
 import 'package:mindscroll/data/seed_content.dart';
 import 'package:mindscroll/main.dart';
+import 'package:mindscroll/models/questions.dart';
 import 'package:mindscroll/views/reel_quiz_feed.dart';
 
 /// Hermetic app instance: LibraryController on the in-memory repository,
@@ -308,6 +309,90 @@ void main() {
     );
     // First question is unanswered again — no explanation overlay.
     expect(find.text('Correct!'), findsNothing);
+  });
+
+  // ---- Sprint 2: True/False questions ----
+
+  testWidgets('Adding and re-editing a True/False question via the editor', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit questions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ Add Question'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('True or false'));
+    await tester.pumpAndSettle();
+
+    // Option fields are hidden: only category, prompt, explanation remain.
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(3));
+    await tester.enterText(fields.at(1), 'Flutter is developed by Google.');
+    await tester.tap(find.text('False')); // correct answer = False
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('4 Questions'), findsOneWidget);
+    expect(find.textContaining('· T/F'), findsOneWidget);
+    expect(find.text('Answer: False'), findsOneWidget);
+
+    // Regression guard: re-editing a T/F question must not index past its
+    // 2-option list (no RangeError), and saving keeps the type.
+    await tester.tap(find.byTooltip('Edit question').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 Questions'), findsOneWidget);
+    expect(find.text('Answer: False'), findsOneWidget);
+  });
+
+  testWidgets('Reel feed renders True/False questions with two options', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    const tfSet = StudySet(
+      id: 'tf-set',
+      title: 'T/F Set',
+      folderId: 'comp4521',
+      source: StudySetSource.manual,
+      questions: [
+        Question(
+          id: 'tf-1',
+          category: 'General',
+          prompt: 'Flutter is developed by Google.',
+          type: QuestionType.trueFalse,
+          options: ['True', 'False'],
+          correctIndex: 0,
+          explanation: 'Google develops Flutter.',
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: ReelQuizFeed(studySet: tfSet)),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('True'), findsOneWidget);
+    expect(find.text('False'), findsOneWidget);
+    expect(find.text('C'), findsNothing); // no MCQ option letters C/D
+
+    await tester.tap(find.text('True'));
+    await tester.pump();
+    expect(find.text('Correct!'), findsOneWidget);
+
+    // Swiping up on the last (only) question → perfect-score summary.
+    await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 1'), findsOneWidget);
+    expect(find.text('Perfect score — nothing to review.'), findsOneWidget);
   });
 
   test('markReviewed updates and persists the review label', () async {

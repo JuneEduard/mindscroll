@@ -1,10 +1,15 @@
 // Data models for MindScroll quiz content.
 
+/// Answer format of a question. MCQ has exactly 4 options (A–D);
+/// trueFalse has exactly 2 (["True", "False"], correctIndex 0 or 1).
+enum QuestionType { mcq, trueFalse }
+
 class Question {
   final String id;
   final String category;
   final String prompt;
-  final List<String> options; // exactly 4 choices (A, B, C, D)
+  final QuestionType type;
+  final List<String> options; // 4 choices for MCQ, True/False for T/F
   final int correctIndex;
   final String explanation;
 
@@ -12,6 +17,7 @@ class Question {
     required this.id,
     required this.category,
     required this.prompt,
+    this.type = QuestionType.mcq,
     required this.options,
     required this.correctIndex,
     required this.explanation,
@@ -21,6 +27,7 @@ class Question {
     String? id,
     String? category,
     String? prompt,
+    QuestionType? type,
     List<String>? options,
     int? correctIndex,
     String? explanation,
@@ -29,6 +36,7 @@ class Question {
       id: id ?? this.id,
       category: category ?? this.category,
       prompt: prompt ?? this.prompt,
+      type: type ?? this.type,
       options: options ?? this.options,
       correctIndex: correctIndex ?? this.correctIndex,
       explanation: explanation ?? this.explanation,

@@ -44,39 +44,41 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 00:45 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `master` — Sprint 2 code + docs committed, plus session
-  summary feature (not pushed; ahead of `origin/master`)
+- **Last updated:** 2026-11-08 00:55 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `master` — Sprint 2 code + docs + session summary +
+  True/False question type committed (not pushed; ahead of `origin/master`)
 - **Working tree:** clean
-- **Verification (2026-11-08 00:30–00:45 HKT):**
+- **Verification (2026-11-08 00:50–00:55 HKT):**
   - `flutter analyze` — no issues
-  - `flutter test` — **16/16 passing**
-  - On-device (Android 15, profile build): swipe up on last question →
-    session summary (score ring, answered/time/avg metrics, review-missed
-    list); close → dashboard shows "Last reviewed just now" for the
-    completed set only. Existing DB survived the upgrade install.
-- **Sprint status:** Sprint 1 + Sprint 2 complete (incl. session-summary
-  follow-up). Sprint 3 (11–17 Nov: PDF extraction + AI question generation)
-  not started.
+  - `flutter test` — **20/20 passing**
+  - On-device (Android 15, profile build): swipe-to-summary + review-label
+    update verified earlier; v1→v2 schema migration verified by in-place
+    upgrade — existing sets/questions/review labels all intact.
+- **Sprint status:** Sprint 1 + Sprint 2 complete (incl. session-summary and
+  T/F follow-ups). Sprint 3 (11–17 Nov: PDF extraction + AI question
+  generation) not started.
 
 ## Current focus / open items
 
 - Architecture: `lib/data/` (repository interface, SQLite + in-memory impls,
   seed); `LibraryController` owns folders/sets/review labels.
-  `QuizController` = per-set quiz engine + session results (pageIndex →
-  correct map, start timestamp); summary is `PageView` page N+1.
+  `QuizController` = per-set quiz engine + session results; summary is
+  `PageView` page N+1. Questions have `QuestionType.mcq`/`trueFalse`
+  (T/F = options ["True","False"], correctIndex 0/1); SQLite schema is
+  **v2** (`questions.type`, onUpgrade migration covered by test).
 - `StudySet.lastReviewed` is still a display string ("Last reviewed just
   now" written by `markReviewed`); Sprint 4 should migrate to a real
-  timestamp column (schema v2) for relative formatting + streaks. Attempt
-  history table also deferred to Sprint 4.
+  timestamp column (schema **v3**) for relative formatting + streaks.
+  Attempt history table also deferred to Sprint 4.
 - No known code-level blockers.
 
 ## Next steps
 
 1. Push `master` if the user wants.
 2. Begin Sprint 3: PDF text extraction (OS file picker), DeepSeek-compatible
-   AI question generation; the bottom-nav "Notes / Import PDF" entries are
-   still placeholder snackbars.
+   AI question generation (should emit both MCQ and T/F now that the model
+   supports them); the bottom-nav "Notes / Import PDF" entries are still
+   placeholder snackbars.
 
 ## Environment notes
 
@@ -86,6 +88,23 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 00:55 HKT — Kimi Code CLI (True/False question type)
+
+- Added `QuestionType` (mcq/trueFalse) to the model; T/F = 2 fixed options,
+  correctIndex 0/1, so reel feed + summary work unchanged.
+- SQLite **schema v2**: `questions.type` column + `onUpgrade` migration
+  (v1 rows default to 'mcq'); migration test builds a v1 DB by hand and
+  reopens it through the repository.
+- Question editor: type selector, T/F hides option fields (prompt-only
+  validation), True/False correct-answer segments; tiles show "· T/F" and
+  "Answer: True/False". Fixed latent RangeError re-editing 2-option
+  questions (option-controller length guard), regression-tested.
+- Tests: 16 → **20 passing**. On-device in-place upgrade confirmed data
+  survives the v1→v2 migration.
+- Committed code + docs.
+- **Next:** push if wanted; Sprint 3 (PDF + AI ingestion, 11–17 Nov) — AI
+  generation should emit both MCQ and T/F.
 
 ### 2026-11-08 00:45 HKT — Kimi Code CLI (session summary feature)
 

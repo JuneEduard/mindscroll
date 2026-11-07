@@ -120,4 +120,114 @@ void main() {
 
     await reopened.close();
   });
+
+  test('True/False questions round-trip through SQLite', () async {
+    final repo = SqliteLibraryRepository(databaseName: dbPath);
+    await repo.insertQuestion(
+      'l3-dart-basics',
+      const Question(
+        id: 'tf-1',
+        category: 'General',
+        prompt: 'Dart is statically typed.',
+        type: QuestionType.trueFalse,
+        options: ['True', 'False'],
+        correctIndex: 0,
+        explanation: '',
+      ),
+    );
+    await repo.close();
+
+    final reopened = SqliteLibraryRepository(databaseName: dbPath);
+    final set = (await reopened.loadStudySets()).singleWhere(
+      (s) => s.id == 'l3-dart-basics',
+    );
+    final question = set.questions.singleWhere((q) => q.id == 'tf-1');
+    expect(question.type, QuestionType.trueFalse);
+    expect(question.options, ['True', 'False']);
+    expect(question.correctIndex, 0);
+    await reopened.close();
+  });
+
+  test('v1 database migrates to v2, existing questions become MCQ', () async {
+    // Build a v1 database by hand: the questions table has no type column.
+    final v1 = await databaseFactory.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL)',
+          );
+          await db.execute('''
+            CREATE TABLE study_sets (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+              source TEXT NOT NULL,
+              last_reviewed TEXT NOT NULL,
+              created_at INTEGER NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE questions (
+              id TEXT PRIMARY KEY,
+              set_id TEXT NOT NULL REFERENCES study_sets(id) ON DELETE CASCADE,
+              category TEXT NOT NULL,
+              prompt TEXT NOT NULL,
+              options_json TEXT NOT NULL,
+              correct_index INTEGER NOT NULL,
+              explanation TEXT NOT NULL,
+              position INTEGER NOT NULL
+            )
+          ''');
+          await db.insert('folders', {'id': 'f1', 'name': 'Folder'});
+          await db.insert('study_sets', {
+            'id': 's1',
+            'title': 'Set',
+            'folder_id': 'f1',
+            'source': 'manual',
+            'last_reviewed': 'Not reviewed yet',
+            'created_at': 1,
+          });
+          await db.insert('questions', {
+            'id': 'q1',
+            'set_id': 's1',
+            'category': 'General',
+            'prompt': 'Legacy question',
+            'options_json': '["A","B","C","D"]',
+            'correct_index': 2,
+            'explanation': '',
+            'position': 0,
+          });
+        },
+      ),
+    );
+    await v1.close();
+
+    // Opening through the repository upgrades the schema in place.
+    final repo = SqliteLibraryRepository(databaseName: dbPath);
+    final sets = await repo.loadStudySets();
+    final question = sets.single.questions.single;
+    expect(question.prompt, 'Legacy question');
+    expect(question.type, QuestionType.mcq);
+    expect(question.correctIndex, 2);
+
+    // T/F inserts work on the migrated table.
+    await repo.insertQuestion(
+      's1',
+      const Question(
+        id: 'q2',
+        category: 'General',
+        prompt: 'New T/F question',
+        type: QuestionType.trueFalse,
+        options: ['True', 'False'],
+        correctIndex: 1,
+        explanation: '',
+      ),
+    );
+    final after = await repo.loadStudySets();
+    expect(after.single.questions.length, 2);
+    expect(after.single.questions.last.type, QuestionType.trueFalse);
+    await repo.close();
+  });
 }

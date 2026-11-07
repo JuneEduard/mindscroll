@@ -8,9 +8,10 @@ import 'seed_content.dart';
 
 /// SQLite-backed [LibraryRepository] (offline-first local storage).
 ///
-/// Schema v1: folders → study_sets → questions, with ON DELETE CASCADE so
+/// Schema v2: folders → study_sets → questions, with ON DELETE CASCADE so
 /// deleting a folder removes its sets and their questions. Question options
-/// are stored as a JSON array string.
+/// are stored as a JSON array string; `type` distinguishes MCQ from
+/// True/False (added in v2, existing rows migrate to 'mcq').
 ///
 /// [databaseName] defaults to the app database; pass `':memory:'` or a full
 /// path in tests (with `sqflite_common_ffi` as the database factory).
@@ -37,8 +38,16 @@ class SqliteLibraryRepository implements LibraryRepository {
 
     return _db = await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          // v2: question type (MCQ vs True/False). Existing rows are MCQ.
+          await db.execute(
+            "ALTER TABLE questions ADD COLUMN type TEXT NOT NULL DEFAULT 'mcq'",
+          );
+        }
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE folders (
@@ -62,6 +71,7 @@ class SqliteLibraryRepository implements LibraryRepository {
             set_id TEXT NOT NULL REFERENCES study_sets(id) ON DELETE CASCADE,
             category TEXT NOT NULL,
             prompt TEXT NOT NULL,
+            type TEXT NOT NULL DEFAULT 'mcq',
             options_json TEXT NOT NULL,
             correct_index INTEGER NOT NULL,
             explanation TEXT NOT NULL,
@@ -126,6 +136,7 @@ class SqliteLibraryRepository implements LibraryRepository {
         id: row['id'] as String,
         category: row['category'] as String,
         prompt: row['prompt'] as String,
+        type: QuestionType.values.byName(row['type'] as String),
         options: [
           for (final option
               in jsonDecode(row['options_json'] as String) as List)
@@ -235,6 +246,7 @@ class SqliteLibraryRepository implements LibraryRepository {
       {
         'category': question.category,
         'prompt': question.prompt,
+        'type': question.type.name,
         'options_json': jsonEncode(question.options),
         'correct_index': question.correctIndex,
         'explanation': question.explanation,
@@ -260,6 +272,7 @@ class SqliteLibraryRepository implements LibraryRepository {
       'set_id': studySetId,
       'category': question.category,
       'prompt': question.prompt,
+      'type': question.type.name,
       'options_json': jsonEncode(question.options),
       'correct_index': question.correctIndex,
       'explanation': question.explanation,

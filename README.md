@@ -54,6 +54,7 @@ mechanisms), stays free, and adds AI-assisted question generation.
 | Edit / delete sets and questions | ✅ Implemented (Sprint 2) |
 | Offline SQLite storage (survives app restart) | ✅ Implemented (Sprint 2) |
 | Session summary end screen (score, time, review missed) | ✅ Implemented (Sprint 2) |
+| MCQ + True/False question authoring | ✅ Implemented (Sprint 2) |
 | PDF text extraction | 🔜 Sprint 3 |
 | AI question generation (DeepSeek-compatible API) | 🔜 Sprint 3 |
 | Daily streak tracking logic | 🔜 Sprint 4 |
@@ -85,7 +86,8 @@ mechanisms), stays free, and adds AI-assisted question generation.
     correctness, haptics trigger point and explanation visibility.
   - *Models* (`lib/models/`) — `Question`, `StudySet`, `StudyFolder`.
   - *Local data* (`lib/data/`) — SQLite (sqflite) repository behind an
-    interface; schema v1 with FK cascade deletes, first-launch seed.
+    interface; schema v2 (MCQ + True/False question types, FK cascade
+    deletes, v1→v2 migration), first-launch seed.
     `Shared Preferences` planned for settings/streaks *(Sprint 4)*.
   - *External services* — DeepSeek-compatible AI API, OS file picker
     *(Sprint 3)*.
@@ -139,11 +141,12 @@ flutter run --profile
 
 ```bash
 flutter analyze   # static analysis (0 issues expected)
-flutter test      # 16 tests: design render, sheet-cancel regression, folder
+flutter test      # 20 tests: design render, sheet-cancel regression, folder
                   # navigation/creation, set & folder edit/delete flows,
-                  # question editor add/delete, session summary (metrics,
-                  # review-missed, restart), reel regression, plus SQLite
-                  # persistence round-trips (sqflite_common_ffi on the host)
+                  # question editor add/delete (MCQ + True/False), session
+                  # summary (metrics, review-missed, restart), reel
+                  # regression, plus SQLite persistence round-trips and the
+                  # v1→v2 schema migration (sqflite_common_ffi on the host)
 ```
 
 ## Roadmap (proposal schedule)
