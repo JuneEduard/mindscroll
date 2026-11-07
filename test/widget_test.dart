@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindscroll/controllers/library_controller.dart';
 import 'package:mindscroll/data/library_repository.dart';
@@ -411,18 +412,24 @@ void main() {
     await tester.tap(find.text('+ New Note'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Week 6 recap');
-    await tester.enterText(
-      find.byType(TextField).last,
-      'Local DB: sqflite, migrations, repositories.',
-    );
+    const body = 'Local DB: sqflite, migrations, repositories.';
+    tester
+        .widget<QuillEditor>(find.byType(QuillEditor))
+        .controller
+        .replaceText(
+          0,
+          0,
+          body,
+          const TextSelection.collapsed(offset: body.length),
+        );
     await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('All changes saved'), findsOneWidget);
+    await tester.tap(find.byTooltip('Go back'));
     await tester.pumpAndSettle();
 
     expect(find.text('Week 6 recap'), findsOneWidget);
-    expect(
-      find.text('Local DB: sqflite, migrations, repositories.'),
-      findsOneWidget,
-    );
+    expect(find.text(body), findsOneWidget);
     expect(find.text('Edited today'), findsOneWidget);
 
     // Edit via the card's overflow menu.
@@ -430,8 +437,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Updated body text.');
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    editor.controller.replaceText(
+      0,
+      editor.controller.document.length - 1,
+      'Updated body text.',
+      const TextSelection.collapsed(offset: 18),
+    );
     await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('All changes saved'), findsOneWidget);
+    await tester.tap(find.byTooltip('Go back'));
     await tester.pumpAndSettle();
     expect(find.text('Updated body text.'), findsOneWidget);
     expect(find.text('1 Notes'), findsOneWidget);
@@ -449,6 +465,175 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('My Study Folders'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Note editor assigns folders, formats text and re-saves one note',
+    (WidgetTester tester) async {
+      usePhoneViewport(tester);
+      final library = LibraryController(
+        repository: InMemoryLibraryRepository(),
+      );
+      await library.load();
+      await tester.pumpWidget(MindScroll(library: library));
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+ New Note'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New study note'), findsOneWidget);
+      expect(find.text('No folder'), findsOneWidget);
+      expect(find.text('0 words'), findsOneWidget);
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('COMP4521 Mobile Dev').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Architecture');
+
+      final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+      editor.controller.replaceText(
+        0,
+        0,
+        'Bold move',
+        const TextSelection.collapsed(offset: 9),
+      );
+      editor.controller.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 4),
+        ChangeSource.local,
+      );
+      await tester.pump();
+      expect(find.text('2 words'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Bold'));
+      await tester.pump();
+      expect(
+        editor.controller.document.toDelta().toJson().first['attributes'],
+        {'bold': true},
+      );
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('All changes saved'), findsOneWidget);
+      expect(library.notes.single.folderId, 'comp4521');
+      expect(library.notes.single.body, 'Bold move');
+      expect(library.notes.single.contentJson, contains('"bold":true'));
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(library.notes, hasLength(1));
+
+      await tester.tap(find.byTooltip('Undo'));
+      await tester.pump();
+      expect(
+        editor.controller.document.toDelta().toJson().first['attributes'],
+        isNull,
+      );
+    },
+  );
+
+  testWidgets('Note editor toolbar toggles every format and redoes changes', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ New Note'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    editor.controller.replaceText(
+      0,
+      0,
+      'Format me',
+      const TextSelection.collapsed(offset: 9),
+    );
+    editor.controller.updateSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 6),
+      ChangeSource.local,
+    );
+
+    await tester.tap(find.byTooltip('Italic'));
+    await tester.pump();
+    expect(
+      editor.controller.getSelectionStyle().attributes['italic']?.value,
+      isTrue,
+    );
+
+    await tester.tap(find.byTooltip('Heading'));
+    await tester.pump();
+    expect(
+      editor.controller.getSelectionStyle().attributes['header']?.value,
+      2,
+    );
+
+    await tester.tap(find.byTooltip('Bullet list'));
+    await tester.pump();
+    expect(
+      editor.controller.getSelectionStyle().attributes['list']?.value,
+      'bullet',
+    );
+
+    await tester.tap(find.byTooltip('Code block'));
+    await tester.pump();
+    expect(
+      editor.controller.getSelectionStyle().attributes.containsKey(
+        'code-block',
+      ),
+      isTrue,
+    );
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pump();
+    expect(
+      editor.controller.getSelectionStyle().attributes.containsKey(
+        'code-block',
+      ),
+      isFalse,
+    );
+    await tester.tap(find.byTooltip('Redo'));
+    await tester.pump();
+    expect(
+      editor.controller.getSelectionStyle().attributes.containsKey(
+        'code-block',
+      ),
+      isTrue,
+    );
+
+    await tester.tap(find.byTooltip('Code block'));
+    await tester.pump();
+    expect(
+      editor.controller.getSelectionStyle().attributes.containsKey(
+        'code-block',
+      ),
+      isFalse,
+    );
+  });
+
+  testWidgets('Saved notes can be deleted from the editor', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    final library = LibraryController(repository: InMemoryLibraryRepository());
+    await library.load();
+    await tester.pumpWidget(MindScroll(library: library));
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ New Note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Disposable');
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete note'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(library.notes, isEmpty);
+    expect(find.text('No notes yet'), findsOneWidget);
   });
 
   test('markReviewed updates and persists the review label', () async {
