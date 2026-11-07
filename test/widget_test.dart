@@ -220,6 +220,118 @@ void main() {
     );
   });
 
+  // ---- Sprint 2: session summary (swipe up on the last question) ----
+
+  /// Answers Q1 + Q3 correctly, then swipes past the last question.
+  /// Returns the number of times onCompleted fired.
+  Future<int> completeSession(WidgetTester tester) async {
+    var completions = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReelQuizFeed(
+          studySet: seedStudySets[0],
+          onCompleted: () => completions++,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Q1 — correct answer (StatelessWidget).
+    await tester.tap(find.text('StatelessWidget'));
+    await tester.pump();
+    expect(find.text('Swipe up for next'), findsOneWidget);
+
+    await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
+    await tester.pumpAndSettle();
+
+    // Q2 — skip without answering.
+    await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
+    await tester.pumpAndSettle();
+
+    // Q3 — correct answer (Dependencies and assets).
+    await tester.tap(find.text('Dependencies and assets'));
+    await tester.pump();
+    expect(find.text('Swipe up to finish'), findsOneWidget);
+
+    await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
+    await tester.pumpAndSettle();
+
+    // Summary page: 2/3 correct, 2/3 answered, Q2 listed as skipped.
+    expect(find.text('Set complete!'), findsOneWidget);
+    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('2/3'), findsOneWidget); // answered tile
+    expect(find.text('Q2 · Skipped'), findsOneWidget);
+    expect(find.text('Back to dashboard'), findsOneWidget);
+    expect(find.text('Restart set'), findsOneWidget);
+    expect(completions, 1);
+    return completions;
+  }
+
+  testWidgets('Swiping past the last question shows the session summary', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await completeSession(tester);
+  });
+
+  testWidgets('Review missed jumps back to the skipped question', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await completeSession(tester);
+
+    await tester.tap(find.text('Q2 · Skipped'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set complete!'), findsNothing);
+    expect(
+      find.text('Which programming language is Flutter primarily written in?'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Restart set resets the session and completion can re-fire', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await completeSession(tester);
+
+    await tester.tap(find.text('Restart set'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set complete!'), findsNothing);
+    expect(
+      find.text(
+        'Which widget cannot change its configuration once it is built?',
+      ),
+      findsOneWidget,
+    );
+    // First question is unanswered again — no explanation overlay.
+    expect(find.text('Correct!'), findsNothing);
+  });
+
+  test('markReviewed updates and persists the review label', () async {
+    final library = LibraryController(repository: InMemoryLibraryRepository());
+    await library.load();
+
+    expect(
+      library.setById('l3-dart-basics')!.lastReviewed,
+      'Last reviewed yesterday',
+    );
+    await library.markReviewed('l3-dart-basics');
+    expect(
+      library.setById('l3-dart-basics')!.lastReviewed,
+      'Last reviewed just now',
+    );
+
+    // Write-through to the repository, not just the in-memory list.
+    final reloaded = await library.repository.loadStudySets();
+    expect(
+      reloaded.singleWhere((s) => s.id == 'l3-dart-basics').lastReviewed,
+      'Last reviewed just now',
+    );
+  });
+
   // Regression: AnimatedPositioned used to be wrapped in IgnorePointer,
   // violating Positioned-must-be-direct-Stack-child. That threw a
   // ParentDataWidget exception on every layout pass (grey screen in

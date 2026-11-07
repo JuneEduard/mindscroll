@@ -44,31 +44,31 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 00:25 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `master` — Sprint 2 code committed, docs commit on top
-  (not pushed; ahead of `origin/master`)
+- **Last updated:** 2026-11-08 00:45 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `master` — Sprint 2 code + docs committed, plus session
+  summary feature (not pushed; ahead of `origin/master`)
 - **Working tree:** clean
-- **Verification (2026-11-08 00:10–00:25 HKT):**
+- **Verification (2026-11-08 00:30–00:45 HKT):**
   - `flutter analyze` — no issues
-  - `flutter test` — **12/12 passing** (5 re-based Sprint 1 tests + 5 new
-    edit/delete widget flows + 2 SQLite round-trips via sqflite_common_ffi)
-  - On-device smoke test DONE (Android 15, wireless adb, profile build):
-    fresh install → first-launch DB seed renders; force-stop + relaunch →
-    identical data (persistence confirmed on hardware)
-- **Sprint status:** Sprint 1 complete; **Sprint 2 (04–10 Nov) COMPLETE** —
-  edit/delete sets, folders, questions + SQLite offline persistence all
-  landed. Sprint 3 (11–17 Nov: PDF extraction + AI question generation) not
-  started.
+  - `flutter test` — **16/16 passing**
+  - On-device (Android 15, profile build): swipe up on last question →
+    session summary (score ring, answered/time/avg metrics, review-missed
+    list); close → dashboard shows "Last reviewed just now" for the
+    completed set only. Existing DB survived the upgrade install.
+- **Sprint status:** Sprint 1 + Sprint 2 complete (incl. session-summary
+  follow-up). Sprint 3 (11–17 Nov: PDF extraction + AI question generation)
+  not started.
 
 ## Current focus / open items
 
-- New architecture: `lib/data/` (`LibraryRepository` interface,
-  `SqliteLibraryRepository`, `InMemoryLibraryRepository` for tests,
-  `seed_content.dart`); `LibraryController` owns folders/sets and all views
-  listen to it. `QuizController` is now a pure per-set quiz engine (mock
-  statics removed — use `seed_content.dart` in tests).
-- `StudySet.lastReviewed` is still a display string; Sprint 4 (streaks)
-  should migrate it to a real timestamp column (schema v2 migration).
+- Architecture: `lib/data/` (repository interface, SQLite + in-memory impls,
+  seed); `LibraryController` owns folders/sets/review labels.
+  `QuizController` = per-set quiz engine + session results (pageIndex →
+  correct map, start timestamp); summary is `PageView` page N+1.
+- `StudySet.lastReviewed` is still a display string ("Last reviewed just
+  now" written by `markReviewed`); Sprint 4 should migrate to a real
+  timestamp column (schema v2) for relative formatting + streaks. Attempt
+  history table also deferred to Sprint 4.
 - No known code-level blockers.
 
 ## Next steps
@@ -86,6 +86,23 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 00:45 HKT — Kimi Code CLI (session summary feature)
+
+- Added the reel end screen per user request: one extra `PageView` page after
+  the last question → session summary (score ring, answered count, session
+  time, avg s/question), review-missed list with jump-back, restart set,
+  back to dashboard. Last question's hint becomes "Swipe up to finish".
+- `QuizController`: session results map (pageIndex → wasCorrect) + start
+  timestamp + `restartSession()`. Reaching the summary fires `onCompleted`
+  once → `LibraryController.markReviewed()` persists `last_reviewed`
+  (SQLite `updateStudySet` now includes the column).
+- Tests: 12 → **16 passing** (summary metrics flow, review-missed jump,
+  restart, `markReviewed` write-through).
+- On-device verified: swipe-to-summary + review label update on dashboard;
+  upgrade install preserved the existing DB.
+- Committed code + docs.
+- **Next:** push if wanted; Sprint 3 (PDF + AI ingestion, 11–17 Nov).
 
 ### 2026-11-08 00:25 HKT — Kimi Code CLI (Sprint 2 complete)
 

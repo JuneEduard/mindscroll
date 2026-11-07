@@ -47,15 +47,35 @@
 - Models stayed immutable; `copyWith` added for edit flows. IDs are
   microseconds-epoch strings (`set-…`, `q-…`, `folder-…`).
 
+### ✅ Follow-up: Session Summary End Screen (swipe up on the last question)
+
+- The reel's `PageView` has one extra page after the last question —
+  swiping up snaps to a session summary instead of requiring the ✕ button.
+  The last question's explanation hint changes to "Swipe up to finish".
+- `QuizController` now keeps per-session state alongside the per-question
+  state: a `pageIndex → wasCorrect` results map (written in the guarded
+  `selectAnswer`) and a start timestamp; `restartSession()` clears both.
+- Metrics on the summary: score ring (correct/total), answered count
+  (skips are listed, not silently counted as wrong), session time and
+  average seconds per answered question.
+- **Review missed questions**: incorrect/skipped questions are listed;
+  tapping one jumps the feed back to that card for another attempt.
+  **Restart set** replays from Q1; **Back to dashboard** pops the route.
+- Reaching the summary fires `onCompleted` once per session →
+  `LibraryController.markReviewed()` persists `last_reviewed` to SQLite and
+  the dashboard tile updates live. (Still a display string; a real timestamp
+  column is Sprint 4 / schema v2.)
+
 ### Verification (Sprint 2 final state)
 
 - `flutter analyze` — **No issues found!**
-- `flutter test` — **12/12 passing**: the 5 Sprint 1 tests (re-based onto the
+- `flutter test` — **16/16 passing**: the 5 Sprint 1 tests (re-based onto the
   seeded in-memory repository) + rename set, delete set, folder cascade
-  delete, add question, delete question, and 2 SQLite persistence
-  round-trips.
+  delete, add question, delete question, 2 SQLite persistence round-trips,
+  3 session-summary widget flows (summary metrics, review-missed jump,
+  restart) and a `markReviewed` write-through test.
 - On-device profile-build smoke test (Android 15, wireless adb): first-launch
-  DB seed + dashboard render verified.
+  DB seed + dashboard render + force-stop/relaunch persistence verified.
 
 ## Sprint 1 (28 Oct – 03 Nov)
 
@@ -192,7 +212,11 @@
   hit-test failure caused by the default 800x600 test viewport clipping the
   card menu behind the bottom navigation bar (fixed with a phone-sized
   viewport in the affected tests).
-- Verification: `flutter analyze` (0 issues), `flutter test` (12/12),
+- Built the session-summary end screen: extra `PageView` page after the last
+  question, per-session results/timing in `QuizController`, score ring +
+  answered/time metrics, review-missed jump-back, restart, and
+  `markReviewed` write-through to SQLite.
+- Verification: `flutter analyze` (0 issues), `flutter test` (16/16),
   on-device profile-build smoke test.
 
 ### Sprint 1 (28 Oct – 03 Nov)

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../controllers/quiz_controller.dart';
 import '../models/questions.dart';
+import 'session_summary.dart';
 
 /// Full-screen vertical snap-scrolling quiz reel.
 ///
@@ -15,7 +16,11 @@ import '../models/questions.dart';
 class ReelQuizFeed extends StatefulWidget {
   final StudySet studySet;
 
-  const ReelQuizFeed({super.key, required this.studySet});
+  /// Fired once when the user reaches the session summary page — the
+  /// callers use it to mark the set as reviewed in the library.
+  final VoidCallback? onCompleted;
+
+  const ReelQuizFeed({super.key, required this.studySet, this.onCompleted});
 
   @override
   State<ReelQuizFeed> createState() => _ReelQuizFeedState();
@@ -24,6 +29,7 @@ class ReelQuizFeed extends StatefulWidget {
 class _ReelQuizFeedState extends State<ReelQuizFeed> {
   late final QuizController _controller;
   late final PageController _pageController;
+  bool _completionRecorded = false;
 
   @override
   void initState() {
@@ -37,6 +43,20 @@ class _ReelQuizFeedState extends State<ReelQuizFeed> {
     _pageController.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onPageChanged(int index) {
+    _controller.onPageChanged(index);
+    if (index == _controller.questionCount && !_completionRecorded) {
+      _completionRecorded = true;
+      widget.onCompleted?.call();
+    }
+  }
+
+  void _restartSession() {
+    setState(() => _completionRecorded = false);
+    _controller.restartSession();
+    _pageController.jumpToPage(0);
   }
 
   @override
@@ -57,11 +77,26 @@ class _ReelQuizFeedState extends State<ReelQuizFeed> {
       body: PageView.builder(
         controller: _pageController,
         scrollDirection: Axis.vertical, // TikTok-style vertical reel
-        // Reset answer state for every freshly-snapped card.
-        onPageChanged: _controller.onPageChanged,
-        itemCount: _controller.questionCount,
-        itemBuilder: (context, index) =>
-            _QuizCard(controller: _controller, pageIndex: index),
+        // Reset answer state for every freshly-snapped card; reaching the
+        // summary page records the session completion once.
+        onPageChanged: _onPageChanged,
+        // One extra page after the last question: the session summary.
+        itemCount: _controller.questionCount + 1,
+        itemBuilder: (context, index) {
+          if (index == _controller.questionCount) {
+            return SessionSummary(
+              controller: _controller,
+              onRestart: _restartSession,
+              onReviewQuestion: (i) => _pageController.jumpToPage(i),
+              onClose: () => Navigator.of(context).pop(),
+            );
+          }
+          return _QuizCard(
+            controller: _controller,
+            pageIndex: index,
+            isLast: index == _controller.questionCount - 1,
+          );
+        },
       ),
     );
   }
@@ -71,8 +106,13 @@ class _ReelQuizFeedState extends State<ReelQuizFeed> {
 class _QuizCard extends StatelessWidget {
   final QuizController controller;
   final int pageIndex;
+  final bool isLast;
 
-  const _QuizCard({required this.controller, required this.pageIndex});
+  const _QuizCard({
+    required this.controller,
+    required this.pageIndex,
+    required this.isLast,
+  });
 
   static const _letters = ['A', 'B', 'C', 'D'];
 
@@ -172,6 +212,7 @@ class _QuizCard extends StatelessWidget {
                 child: _ExplanationCard(
                   question: question,
                   wasCorrect: selected == question.correctIndex,
+                  isLastQuestion: isLast,
                 ),
               ),
             ),
@@ -316,8 +357,13 @@ class _OptionTile extends StatelessWidget {
 class _ExplanationCard extends StatelessWidget {
   final Question question;
   final bool wasCorrect;
+  final bool isLastQuestion;
 
-  const _ExplanationCard({required this.question, required this.wasCorrect});
+  const _ExplanationCard({
+    required this.question,
+    required this.wasCorrect,
+    required this.isLastQuestion,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -395,7 +441,7 @@ class _ExplanationCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'Swipe up for next',
+                isLastQuestion ? 'Swipe up to finish' : 'Swipe up for next',
                 style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
               ),
             ],

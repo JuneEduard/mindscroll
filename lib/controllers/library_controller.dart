@@ -105,6 +105,16 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Called when a quiz session completes. `lastReviewed` is still a
+  /// display string (a real timestamp column is Sprint 4, schema v2).
+  Future<void> markReviewed(String setId) async {
+    final set = setById(setId);
+    if (set == null) return;
+    final reviewed = set.copyWith(lastReviewed: 'Last reviewed just now');
+    await repository.updateStudySet(reviewed);
+    _replaceSet(reviewed);
+  }
+
   // ---- Questions ----
 
   /// Inserts the question when its id is new to the set, otherwise updates

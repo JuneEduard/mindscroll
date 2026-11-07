@@ -179,7 +179,12 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
     }
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => ReelQuizFeed(studySet: studySet)),
+      MaterialPageRoute(
+        builder: (_) => ReelQuizFeed(
+          studySet: studySet,
+          onCompleted: () => _library.markReviewed(studySet.id),
+        ),
+      ),
     );
   }
 

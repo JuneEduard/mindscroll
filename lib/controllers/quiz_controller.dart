@@ -27,6 +27,34 @@ class QuizController extends ChangeNotifier {
   int _currentIndex = 0;
   int get currentIndex => _currentIndex;
 
+  // ---- Session state (Sprint 2 end screen) ----
+  // Per-page results survive resetQuestion(), so the summary page can
+  // aggregate them. The selection lock guarantees one answer per visit;
+  // revisiting a question and re-answering simply overwrites its result.
+  final Map<int, bool> _results = {};
+  DateTime _startedAt = DateTime.now();
+
+  /// pageIndex → wasCorrect, for every question answered this session.
+  Map<int, bool> get results => Map.unmodifiable(_results);
+  int get answeredCount => _results.length;
+  int get correctCount => _results.values.where((correct) => correct).length;
+
+  /// Questions answered wrong OR skipped (no answer recorded).
+  List<int> get missedIndices => [
+    for (var i = 0; i < questionCount; i++)
+      if (_results[i] != true) i,
+  ];
+
+  Duration get elapsed => DateTime.now().difference(_startedAt);
+
+  /// Clears all session state so the set can be replayed from scratch.
+  void restartSession() {
+    _results.clear();
+    _startedAt = DateTime.now();
+    _currentIndex = 0;
+    resetQuestion();
+  }
+
   /// Called by the PageView whenever the user snaps to a new card.
   /// Resets answer state so every card starts fresh (unlocked).
   void onPageChanged(int index) {
@@ -40,6 +68,8 @@ class QuizController extends ChangeNotifier {
     if (_answered) return; // selection lock
     _answered = true;
     _selectedAnswer = optionIndex;
+    _results[_currentIndex] =
+        optionIndex == questionAt(_currentIndex).correctIndex;
     notifyListeners();
   }
 

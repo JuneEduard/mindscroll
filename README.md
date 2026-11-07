@@ -53,6 +53,7 @@ mechanisms), stays free, and adds AI-assisted question generation.
 | Folder detail screen with live metrics | ✅ Implemented (Sprint 1) |
 | Edit / delete sets and questions | ✅ Implemented (Sprint 2) |
 | Offline SQLite storage (survives app restart) | ✅ Implemented (Sprint 2) |
+| Session summary end screen (score, time, review missed) | ✅ Implemented (Sprint 2) |
 | PDF text extraction | 🔜 Sprint 3 |
 | AI question generation (DeepSeek-compatible API) | 🔜 Sprint 3 |
 | Daily streak tracking logic | 🔜 Sprint 4 |
@@ -63,7 +64,8 @@ mechanisms), stays free, and adds AI-assisted question generation.
    with source badges, bottom navigation (Home / Notes / Import PDF).
 2. **Vertical Reel Quiz Feed** — full-screen swipe feed; category tag, question
    counter, locked-tap answer validation, haptic feedback, sliding explanation
-   card.
+   card. Swiping up on the last question opens a **session summary** (score
+   ring, answered count, time, review-missed list, restart).
 3. **Study Set Creation** *(planned)* — manual authoring of questions, answer
    formats, keys and explanations.
 4. **Note Creation** *(planned)* — in-app notes usable as AI generation input.
@@ -109,6 +111,7 @@ lib/
     ├── reel_quiz_feed.dart    # Vertical snap-scrolling quiz reel
     ├── folder_detail.dart     # Folder contents + metrics
     ├── set_editor.dart        # Question editor (add/edit/delete)
+    ├── session_summary.dart   # End-of-set summary page (metrics, restart)
     ├── create_sheet.dart      # Shared create/rename bottom sheet
     └── study_set_card.dart    # Shared study set tile (with options menu)
 tool/
@@ -136,9 +139,10 @@ flutter run --profile
 
 ```bash
 flutter analyze   # static analysis (0 issues expected)
-flutter test      # 12 tests: design render, sheet-cancel regression, folder
+flutter test      # 16 tests: design render, sheet-cancel regression, folder
                   # navigation/creation, set & folder edit/delete flows,
-                  # question editor add/delete, reel regression, plus SQLite
+                  # question editor add/delete, session summary (metrics,
+                  # review-missed, restart), reel regression, plus SQLite
                   # persistence round-trips (sqflite_common_ffi on the host)
 ```
 

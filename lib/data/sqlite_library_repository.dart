@@ -198,7 +198,11 @@ class SqliteLibraryRepository implements LibraryRepository {
     final db = await _database();
     await db.update(
       'study_sets',
-      {'title': studySet.title, 'folder_id': studySet.folderId},
+      {
+        'title': studySet.title,
+        'folder_id': studySet.folderId,
+        'last_reviewed': studySet.lastReviewed,
+      },
       where: 'id = ?',
       whereArgs: [studySet.id],
     );
