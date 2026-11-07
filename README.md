@@ -55,8 +55,9 @@ mechanisms), stays free, and adds AI-assisted question generation.
 | Offline SQLite storage (survives app restart) | ✅ Implemented (Sprint 2) |
 | Session summary end screen (score, time, review missed) | ✅ Implemented (Sprint 2) |
 | MCQ + True/False question authoring | ✅ Implemented (Sprint 2) |
-| PDF text extraction | 🔜 Sprint 3 |
-| AI question generation (DeepSeek-compatible API) | 🔜 Sprint 3 |
+| Standalone notes: create/edit/delete, plain text | ✅ Implemented (Sprint 3) |
+| PDF text extraction | 🔜 Sprint 3 (deferred) |
+| AI question generation (DeepSeek-compatible API) | 🔜 Sprint 3 (deferred) |
 | Daily streak tracking logic | 🔜 Sprint 4 |
 
 ## Screens
@@ -67,9 +68,11 @@ mechanisms), stays free, and adds AI-assisted question generation.
    counter, locked-tap answer validation, haptic feedback, sliding explanation
    card. Swiping up on the last question opens a **session summary** (score
    ring, answered count, time, review-missed list, restart).
-3. **Study Set Creation** *(planned)* — manual authoring of questions, answer
-   formats, keys and explanations.
-4. **Note Creation** *(planned)* — in-app notes usable as AI generation input.
+3. **Study Set Creation** — manual authoring of MCQ and True/False questions,
+   answer keys and explanations (`set_editor.dart`).
+4. **Notes** — standalone plain-text notes (bottom-nav tab) with create, edit
+   and delete; intended as future AI generation input. Folder linking planned
+   later.
 
 ## Tech Stack & Architecture
 
@@ -84,11 +87,11 @@ mechanisms), stays free, and adds AI-assisted question generation.
   - *Business logic* (`lib/controllers/`) — native Flutter state management
     (`ChangeNotifier` + `AnimatedBuilder`); quiz engine handles selection lock,
     correctness, haptics trigger point and explanation visibility.
-  - *Models* (`lib/models/`) — `Question`, `StudySet`, `StudyFolder`.
+  - *Models* (`lib/models/`) — `Question`, `StudySet`, `StudyFolder`, `Note`.
   - *Local data* (`lib/data/`) — SQLite (sqflite) repository behind an
-    interface; schema v2 (MCQ + True/False question types, FK cascade
-    deletes, v1→v2 migration), first-launch seed.
-    `Shared Preferences` planned for settings/streaks *(Sprint 4)*.
+    interface; schema v3 (folders/sets/questions with FK cascade + MCQ/T/F
+    question types + standalone notes; v1→v2→v3 migrations), first-launch
+    seed. `Shared Preferences` planned for settings/streaks *(Sprint 4)*.
   - *External services* — DeepSeek-compatible AI API, OS file picker
     *(Sprint 3)*.
 - **No third-party state-management packages** — native `StatefulWidget` /
@@ -101,6 +104,7 @@ lib/
 ├── main.dart                  # App entry, wires in the theme + library
 ├── theme/mindscroll_theme.dart # Midnight Violet M3 ColorScheme + theme
 ├── models/questions.dart      # Question, StudySet, StudyFolder, StudySetSource
+├── models/note.dart           # Standalone note (plain text, timestamps)
 ├── controllers/
 │   ├── quiz_controller.dart   # Per-set quiz engine (selection lock, haptics)
 │   └── library_controller.dart # Shared folder/set library (ChangeNotifier)
@@ -114,6 +118,7 @@ lib/
     ├── folder_detail.dart     # Folder contents + metrics
     ├── set_editor.dart        # Question editor (add/edit/delete)
     ├── session_summary.dart   # End-of-set summary page (metrics, restart)
+    ├── notes_screen.dart      # Notes tab + note editor
     ├── create_sheet.dart      # Shared create/rename bottom sheet
     └── study_set_card.dart    # Shared study set tile (with options menu)
 tool/
@@ -141,12 +146,13 @@ flutter run --profile
 
 ```bash
 flutter analyze   # static analysis (0 issues expected)
-flutter test      # 20 tests: design render, sheet-cancel regression, folder
+flutter test      # 23 tests: design render, sheet-cancel regression, folder
                   # navigation/creation, set & folder edit/delete flows,
                   # question editor add/delete (MCQ + True/False), session
-                  # summary (metrics, review-missed, restart), reel
-                  # regression, plus SQLite persistence round-trips and the
-                  # v1→v2 schema migration (sqflite_common_ffi on the host)
+                  # summary (metrics, review-missed, restart), notes tab
+                  # create/edit/delete, reel regression, plus SQLite
+                  # persistence round-trips and v1→v2 / v2→v3 schema
+                  # migrations (sqflite_common_ffi on the host)
 ```
 
 ## Roadmap (proposal schedule)
@@ -155,7 +161,7 @@ flutter test      # 20 tests: design render, sheet-cancel regression, folder
 |---|---|---|---|
 | 28 Oct – 03 Nov | 1.1, 1.2 | Flutter UI & reel feed working and usable | ✅ Done |
 | 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | ✅ Done |
-| 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | 🔜 |
+| 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | 🚧 Notes done; PDF/AI deferred by user |
 | 18 Nov – 27 Nov | 4.2 | Streak tracker completed | 🔜 |
 
 ## Generative AI Usage Acknowledgement

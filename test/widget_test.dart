@@ -395,6 +395,62 @@ void main() {
     expect(find.text('Perfect score — nothing to review.'), findsOneWidget);
   });
 
+  // ---- Sprint 3: standalone notes ----
+
+  testWidgets('Notes tab creates, edits and deletes a note', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    expect(find.text('No notes yet'), findsOneWidget);
+
+    // Create.
+    await tester.tap(find.text('+ New Note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Week 6 recap');
+    await tester.enterText(
+      find.byType(TextField).last,
+      'Local DB: sqflite, migrations, repositories.',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Week 6 recap'), findsOneWidget);
+    expect(
+      find.text('Local DB: sqflite, migrations, repositories.'),
+      findsOneWidget,
+    );
+    expect(find.text('Edited today'), findsOneWidget);
+
+    // Edit via the card's overflow menu.
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Updated body text.');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Updated body text.'), findsOneWidget);
+    expect(find.text('1 Notes'), findsOneWidget);
+
+    // Delete with confirmation.
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('No notes yet'), findsOneWidget);
+
+    // Switching back to Home still works.
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Study Folders'), findsOneWidget);
+  });
+
   test('markReviewed updates and persists the review label', () async {
     final library = LibraryController(repository: InMemoryLibraryRepository());
     await library.load();

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/library_repository.dart';
+import '../models/note.dart';
 import '../models/questions.dart';
 
 /// Library ViewModel — owns the folder/study-set lists shared by the
@@ -17,11 +18,13 @@ class LibraryController extends ChangeNotifier {
 
   List<StudyFolder> _folders = const [];
   List<StudySet> _studySets = const [];
+  List<Note> _notes = const [];
   bool _loaded = false;
 
   bool get loaded => _loaded;
   List<StudyFolder> get folders => List.unmodifiable(_folders);
   List<StudySet> get studySets => List.unmodifiable(_studySets);
+  List<Note> get notes => List.unmodifiable(_notes);
 
   List<StudySet> setsInFolder(String folderId) =>
       _studySets.where((s) => s.folderId == folderId).toList();
@@ -43,6 +46,7 @@ class LibraryController extends ChangeNotifier {
   Future<void> load() async {
     _folders = await repository.loadFolders();
     _studySets = await repository.loadStudySets();
+    _notes = await repository.loadNotes();
     _loaded = true;
     notifyListeners();
   }
@@ -106,7 +110,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Called when a quiz session completes. `lastReviewed` is still a
-  /// display string (a real timestamp column is Sprint 4, schema v2).
+  /// display string (a real timestamp column is Sprint 4, next schema bump).
   Future<void> markReviewed(String setId) async {
     final set = setById(setId);
     if (set == null) return;
@@ -147,6 +151,46 @@ class LibraryController extends ChangeNotifier {
 
   /// Fresh id for a new question, exposed so the editor can build the model.
   String newQuestionId() => _newId('q');
+
+  // ---- Notes (standalone — folder linking is a later feature) ----
+
+  /// Creates a note when [id] is null, otherwise updates the existing one.
+  /// Edits bump `updatedAt` and move the note to the top of the list.
+  Future<void> saveNote({
+    String? id,
+    required String title,
+    required String body,
+  }) async {
+    final now = DateTime.now();
+    if (id == null) {
+      final note = Note(
+        id: _newId('note'),
+        title: title,
+        body: body,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await repository.insertNote(note);
+      _notes = [note, ..._notes];
+    } else {
+      final index = _notes.indexWhere((n) => n.id == id);
+      if (index < 0) return;
+      final updated = _notes[index].copyWith(
+        title: title,
+        body: body,
+        updatedAt: now,
+      );
+      await repository.updateNote(updated);
+      _notes = [updated, ..._notes.where((n) => n.id != id)];
+    }
+    notifyListeners();
+  }
+
+  Future<void> deleteNote(String noteId) async {
+    await repository.deleteNote(noteId);
+    _notes = _notes.where((n) => n.id != noteId).toList();
+    notifyListeners();
+  }
 
   String _newId(String prefix) =>
       '$prefix-${DateTime.now().microsecondsSinceEpoch}';

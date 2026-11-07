@@ -44,41 +44,42 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 00:55 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `master` — Sprint 2 code + docs + session summary +
-  True/False question type committed (not pushed; ahead of `origin/master`)
+- **Last updated:** 2026-11-08 01:15 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `master` — Sprint 2 complete + session summary + T/F +
+  standalone notes committed (not pushed; ahead of `origin/master`)
 - **Working tree:** clean
-- **Verification (2026-11-08 00:50–00:55 HKT):**
+- **Verification (2026-11-08 01:00–01:15 HKT):**
   - `flutter analyze` — no issues
-  - `flutter test` — **20/20 passing**
-  - On-device (Android 15, profile build): swipe-to-summary + review-label
-    update verified earlier; v1→v2 schema migration verified by in-place
-    upgrade — existing sets/questions/review labels all intact.
-- **Sprint status:** Sprint 1 + Sprint 2 complete (incl. session-summary and
-  T/F follow-ups). Sprint 3 (11–17 Nov: PDF extraction + AI question
-  generation) not started.
+  - `flutter test` — **23/23 passing**
+  - On-device (Android 15, profile build): Notes tab + editor render, note
+    created via adb input and listed ("Edited today"); v2→v3 migration ran
+    in place on the installed app without data loss. (A test note titled
+    "Device%20test%20note" remains on the device — safe to delete.)
+- **Sprint status:** Sprint 1 + 2 complete. Sprint 3 PARTIAL — notes done;
+  PDF extraction + AI generation **deferred by user decision** (not
+  cancelled). Sprint 4 (streaks, 18–27 Nov) not started.
 
 ## Current focus / open items
 
-- Architecture: `lib/data/` (repository interface, SQLite + in-memory impls,
-  seed); `LibraryController` owns folders/sets/review labels.
-  `QuizController` = per-set quiz engine + session results; summary is
-  `PageView` page N+1. Questions have `QuestionType.mcq`/`trueFalse`
-  (T/F = options ["True","False"], correctIndex 0/1); SQLite schema is
-  **v2** (`questions.type`, onUpgrade migration covered by test).
-- `StudySet.lastReviewed` is still a display string ("Last reviewed just
-  now" written by `markReviewed`); Sprint 4 should migrate to a real
-  timestamp column (schema **v3**) for relative formatting + streaks.
+- Notes: standalone `Note` model (real `createdAt`/`updatedAt`), schema
+  **v3** (`notes` table), repository + `LibraryController` CRUD,
+  `lib/views/notes_screen.dart` (tab body + `NoteEditorScreen`). Dashboard
+  bottom-nav index 1 swaps the body in place; index 2 (Import PDF) is still
+  a placeholder snackbar.
+- `StudySet.lastReviewed` is still a display string; Sprint 4 should migrate
+  to a real timestamp column (schema v4) for relative formatting + streaks.
   Attempt history table also deferred to Sprint 4.
 - No known code-level blockers.
 
 ## Next steps
 
 1. Push `master` if the user wants.
-2. Begin Sprint 3: PDF text extraction (OS file picker), DeepSeek-compatible
-   AI question generation (should emit both MCQ and T/F now that the model
-   supports them); the bottom-nav "Notes / Import PDF" entries are still
-   placeholder snackbars.
+2. Remaining Sprint 3 scope when the user wants it: PDF text extraction +
+   DeepSeek-compatible AI question generation (emit MCQ and T/F; review
+   generated questions via the existing set editor before saving). Notes
+   can serve as generation input.
+3. Later: move notes into folders / create notes directly inside folders
+   (user explicitly deferred this).
 
 ## Environment notes
 
@@ -88,6 +89,21 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 01:15 HKT — Kimi Code CLI (standalone notes)
+
+- Added standalone notes: `Note` model, SQLite **schema v3** (`notes` table
+  with v2→v3 migration), repository + `LibraryController` CRUD.
+- Notes bottom-nav tab lists notes with title, preview and relative edit time;
+  full-screen editor creates, autosaves on back, and deletes notes with
+  confirmation. Notes are plain text, outside folders per user scope.
+- Tests: 20 → **23 passing** (notes tab create/edit/delete flow, SQLite
+  round-trip, hand-built v2→v3 migration). `flutter analyze` clean.
+- On-device profile build verified: tab/editor render, note creation, and
+  in-place v2→v3 migration without data loss. A test note titled
+  "Device%20test%20note" remains on the device — safe to delete.
+- PDF extraction and AI question generation remain deferred by user decision.
+- Committed code + docs.
 
 ### 2026-11-08 00:55 HKT — Kimi Code CLI (True/False question type)
 

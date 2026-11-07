@@ -2,16 +2,18 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../models/note.dart';
 import '../models/questions.dart';
 import 'library_repository.dart';
 import 'seed_content.dart';
 
 /// SQLite-backed [LibraryRepository] (offline-first local storage).
 ///
-/// Schema v2: folders → study_sets → questions, with ON DELETE CASCADE so
-/// deleting a folder removes its sets and their questions. Question options
-/// are stored as a JSON array string; `type` distinguishes MCQ from
-/// True/False (added in v2, existing rows migrate to 'mcq').
+/// Schema v3: folders → study_sets → questions, with ON DELETE CASCADE so
+/// deleting a folder removes its sets and their questions, plus standalone
+/// `notes`. Question options are stored as a JSON array string; `type`
+/// distinguishes MCQ from True/False (added in v2, existing rows migrate to
+/// 'mcq'; notes table added in v3).
 ///
 /// [databaseName] defaults to the app database; pass `':memory:'` or a full
 /// path in tests (with `sqflite_common_ffi` as the database factory).
@@ -38,7 +40,7 @@ class SqliteLibraryRepository implements LibraryRepository {
 
     return _db = await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -46,6 +48,10 @@ class SqliteLibraryRepository implements LibraryRepository {
           await db.execute(
             "ALTER TABLE questions ADD COLUMN type TEXT NOT NULL DEFAULT 'mcq'",
           );
+        }
+        if (oldVersion < 3) {
+          // v3: standalone notes.
+          await db.execute(_notesTableSql);
         }
       },
       onCreate: (db, version) async {
@@ -78,10 +84,21 @@ class SqliteLibraryRepository implements LibraryRepository {
             position INTEGER NOT NULL
           )
         ''');
+        await db.execute(_notesTableSql);
         await _seed(db);
       },
     );
   }
+
+  static const _notesTableSql = '''
+    CREATE TABLE notes (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )
+  ''';
 
   /// First-launch seed: the sample content that used to live in
   /// QuizController as mock data. `created_at` decreases along the list so
@@ -284,4 +301,56 @@ class SqliteLibraryRepository implements LibraryRepository {
     await _db?.close();
     _db = null;
   }
+
+  // ---- Notes ----
+
+  @override
+  Future<List<Note>> loadNotes() async {
+    final db = await _database();
+    final rows = await db.query('notes', orderBy: 'updated_at DESC');
+    return [for (final row in rows) _noteFromRow(row)];
+  }
+
+  @override
+  Future<void> insertNote(Note note) async {
+    final db = await _database();
+    await db.insert('notes', _noteRow(note));
+  }
+
+  @override
+  Future<void> updateNote(Note note) async {
+    final db = await _database();
+    await db.update(
+      'notes',
+      {
+        'title': note.title,
+        'body': note.body,
+        'updated_at': note.updatedAt.millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [note.id],
+    );
+  }
+
+  @override
+  Future<void> deleteNote(String noteId) async {
+    final db = await _database();
+    await db.delete('notes', where: 'id = ?', whereArgs: [noteId]);
+  }
+
+  Map<String, Object?> _noteRow(Note note) => {
+    'id': note.id,
+    'title': note.title,
+    'body': note.body,
+    'created_at': note.createdAt.millisecondsSinceEpoch,
+    'updated_at': note.updatedAt.millisecondsSinceEpoch,
+  };
+
+  Note _noteFromRow(Map<String, Object?> row) => Note(
+    id: row['id'] as String,
+    title: row['title'] as String,
+    body: row['body'] as String,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+    updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
+  );
 }

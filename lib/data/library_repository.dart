@@ -1,3 +1,4 @@
+import '../models/note.dart';
 import '../models/questions.dart';
 import 'seed_content.dart';
 
@@ -24,6 +25,13 @@ abstract class LibraryRepository {
   Future<void> insertQuestion(String studySetId, Question question);
   Future<void> updateQuestion(String studySetId, Question question);
   Future<void> deleteQuestion(String questionId);
+
+  /// Notes ordered most-recently-updated-first.
+  Future<List<Note>> loadNotes();
+
+  Future<void> insertNote(Note note);
+  Future<void> updateNote(Note note);
+  Future<void> deleteNote(String noteId);
 }
 
 /// Hermetic in-memory repository for tests, seeded with the same content
@@ -35,6 +43,7 @@ class InMemoryLibraryRepository implements LibraryRepository {
 
   final List<StudyFolder> folders;
   final List<StudySet> studySets;
+  final List<Note> notes = [];
 
   @override
   Future<List<StudyFolder>> loadFolders() async => List.of(folders);
@@ -113,5 +122,28 @@ class InMemoryLibraryRepository implements LibraryRepository {
     studySets[index] = studySets[index].copyWith(
       questions: update(studySets[index].questions),
     );
+  }
+
+  // ---- Notes ----
+
+  @override
+  Future<List<Note>> loadNotes() async => List.of(notes);
+
+  @override
+  Future<void> insertNote(Note note) async {
+    notes.insert(0, note); // most-recently-updated-first
+  }
+
+  @override
+  Future<void> updateNote(Note note) async {
+    final index = notes.indexWhere((n) => n.id == note.id);
+    if (index < 0) return;
+    notes.removeAt(index);
+    notes.insert(0, note); // edits bump the note to the top
+  }
+
+  @override
+  Future<void> deleteNote(String noteId) async {
+    notes.removeWhere((n) => n.id == noteId);
   }
 }

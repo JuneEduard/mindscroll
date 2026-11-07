@@ -6,6 +6,7 @@ import '../models/questions.dart';
 import '../theme/mindscroll_theme.dart';
 import 'create_sheet.dart';
 import 'folder_detail.dart';
+import 'notes_screen.dart';
 import 'reel_quiz_feed.dart';
 import 'set_editor.dart';
 import 'study_set_card.dart';
@@ -218,103 +219,105 @@ class _DashboardState extends State<Dashboard> {
           // whole dashboard (shrinkWrap grids + slivers) on EVERY keyboard
           // animation frame — that was the lag when creating folders/sets.
           resizeToAvoidBottomInset: false,
-          body: SafeArea(
-            bottom: false,
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(child: _buildHeader()),
-                SliverPadding(
-                  padding: const EdgeInsets.all(16),
-                  sliver: SliverList.list(
-                    children: [
-                      _SectionHeader(
-                        title: 'My Study Folders',
-                        action: '+ New Folder',
-                        onActionPressed: () => _showCreateSheet(isFolder: true),
-                      ),
-                      const SizedBox(height: 16),
-                      // 2-row grid that scrolls horizontally once it exceeds
-                      // the screen width. Row height = (container - spacing) / 2;
-                      // 252 gives each card 120px, comfortably fitting the
-                      // ~110px of content (padding + 2-line title + subtitle).
-                      SizedBox(
-                        height: 252,
-                        child: GridView.builder(
-                          scrollDirection: Axis.horizontal,
-                          shrinkWrap: true,
-                          itemCount: folders.length,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                // childAspectRatio = crossAxis/mainAxis =
-                                // height/width for a horizontal grid.
-                                // 120/0.67 ≈ 180px wide cards.
-                                childAspectRatio: 0.67,
+          body: _selectedNavigationIndex == 1
+              ? NotesScreen(library: _library)
+              : SafeArea(
+                  bottom: false,
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(child: _buildHeader()),
+                      SliverPadding(
+                        padding: const EdgeInsets.all(16),
+                        sliver: SliverList.list(
+                          children: [
+                            _SectionHeader(
+                              title: 'My Study Folders',
+                              action: '+ New Folder',
+                              onActionPressed: () =>
+                                  _showCreateSheet(isFolder: true),
+                            ),
+                            const SizedBox(height: 16),
+                            // 2-row grid that scrolls horizontally once it exceeds
+                            // the screen width. Row height = (container - spacing) / 2;
+                            // 252 gives each card 120px, comfortably fitting the
+                            // ~110px of content (padding + 2-line title + subtitle).
+                            SizedBox(
+                              height: 252,
+                              child: GridView.builder(
+                                scrollDirection: Axis.horizontal,
+                                shrinkWrap: true,
+                                itemCount: folders.length,
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 2,
+                                      mainAxisSpacing: 12,
+                                      crossAxisSpacing: 12,
+                                      // childAspectRatio = crossAxis/mainAxis =
+                                      // height/width for a horizontal grid.
+                                      // 120/0.67 ≈ 180px wide cards.
+                                      childAspectRatio: 0.67,
+                                    ),
+                                itemBuilder: (context, index) {
+                                  final folder = folders[index];
+                                  return _FolderCard(
+                                    title: folder.name,
+                                    details:
+                                        '${_library.setsInFolder(folder.id).length} Sets • ${_questionCount(folder.id)} Qs',
+                                    onTap: () => _openFolder(folder),
+                                    onLongPress: () =>
+                                        _showFolderOptions(folder),
+                                  );
+                                },
                               ),
-                          itemBuilder: (context, index) {
-                            final folder = folders[index];
-                            return _FolderCard(
-                              title: folder.name,
-                              details:
-                                  '${_library.setsInFolder(folder.id).length} Sets • ${_questionCount(folder.id)} Qs',
-                              onTap: () => _openFolder(folder),
-                              onLongPress: () => _showFolderOptions(folder),
-                            );
-                          },
+                            ),
+                          ],
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                        sliver: SliverList.list(
+                          children: [
+                            _SectionHeader(
+                              title: 'Recent Study Sets',
+                              action: '+ Create Study Set',
+                              onActionPressed: () =>
+                                  _showCreateSheet(isFolder: false),
+                            ),
+                            const SizedBox(height: 12),
+                            // Naturally-sized cards in a single column — a
+                            // fixed-height grid would reintroduce the overflow
+                            // problem.
+                            Column(
+                              children: [
+                                for (
+                                  var index = 0;
+                                  index < studySets.length;
+                                  index++
+                                ) ...[
+                                  StudySetCard(
+                                    studySet: studySets[index],
+                                    onStart: () => _startQuiz(studySets[index]),
+                                    onAction: (action) =>
+                                        _onSetAction(studySets[index], action),
+                                  ),
+                                  if (index != studySets.length - 1)
+                                    const SizedBox(height: 12),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                  sliver: SliverList.list(
-                    children: [
-                      _SectionHeader(
-                        title: 'Recent Study Sets',
-                        action: '+ Create Study Set',
-                        onActionPressed: () =>
-                            _showCreateSheet(isFolder: false),
-                      ),
-                      const SizedBox(height: 12),
-                      // Naturally-sized cards in a single column — a
-                      // fixed-height grid would reintroduce the overflow
-                      // problem.
-                      Column(
-                        children: [
-                          for (
-                            var index = 0;
-                            index < studySets.length;
-                            index++
-                          ) ...[
-                            StudySetCard(
-                              studySet: studySets[index],
-                              onStart: () => _startQuiz(studySets[index]),
-                              onAction: (action) =>
-                                  _onSetAction(studySets[index], action),
-                            ),
-                            if (index != studySets.length - 1)
-                              const SizedBox(height: 12),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
           bottomNavigationBar: _BottomNavigation(
             selectedIndex: _selectedNavigationIndex,
             onSelected: (index) {
               setState(() => _selectedNavigationIndex = index);
-              if (index != 0) {
-                _showMessage(
-                  index == 1 ? 'Notes selected' : 'Import PDF selected',
-                );
+              if (index == 2) {
+                _showMessage('Import PDF selected');
               }
             },
           ),

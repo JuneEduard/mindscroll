@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindscroll/data/sqlite_library_repository.dart';
+import 'package:mindscroll/models/note.dart';
 import 'package:mindscroll/models/questions.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -228,6 +229,98 @@ void main() {
     final after = await repo.loadStudySets();
     expect(after.single.questions.length, 2);
     expect(after.single.questions.last.type, QuestionType.trueFalse);
+    await repo.close();
+  });
+
+  test('Notes survive a simulated restart; edits bump updated_at', () async {
+    final repo = SqliteLibraryRepository(databaseName: dbPath);
+    final created = DateTime(2026, 11, 8, 10);
+    await repo.insertNote(
+      Note(
+        id: 'n1',
+        title: 'Week 6 recap',
+        body: 'sqflite, migrations, repositories.',
+        createdAt: created,
+        updatedAt: created,
+      ),
+    );
+    await repo.close();
+
+    final reopened = SqliteLibraryRepository(databaseName: dbPath);
+    var notes = await reopened.loadNotes();
+    expect(notes.single.title, 'Week 6 recap');
+    expect(notes.single.body, 'sqflite, migrations, repositories.');
+    expect(notes.single.createdAt, created);
+
+    final updated = notes.single.copyWith(
+      body: 'Updated body.',
+      updatedAt: created.add(const Duration(hours: 2)),
+    );
+    await reopened.updateNote(updated);
+    await reopened.deleteNote('nonexistent'); // no-op, must not throw
+
+    notes = await reopened.loadNotes();
+    expect(notes.single.body, 'Updated body.');
+    expect(notes.single.updatedAt, created.add(const Duration(hours: 2)));
+    expect(notes.single.createdAt, created); // created_at untouched
+
+    await reopened.deleteNote('n1');
+    expect(await reopened.loadNotes(), isEmpty);
+    await reopened.close();
+  });
+
+  test('v2 database migrates to v3 with a working notes table', () async {
+    // Hand-build a v2 database: questions has the type column, no notes.
+    final v2 = await databaseFactory.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: 2,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL)',
+          );
+          await db.execute('''
+            CREATE TABLE study_sets (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+              source TEXT NOT NULL,
+              last_reviewed TEXT NOT NULL,
+              created_at INTEGER NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE questions (
+              id TEXT PRIMARY KEY,
+              set_id TEXT NOT NULL REFERENCES study_sets(id) ON DELETE CASCADE,
+              category TEXT NOT NULL,
+              prompt TEXT NOT NULL,
+              type TEXT NOT NULL DEFAULT 'mcq',
+              options_json TEXT NOT NULL,
+              correct_index INTEGER NOT NULL,
+              explanation TEXT NOT NULL,
+              position INTEGER NOT NULL
+            )
+          ''');
+        },
+      ),
+    );
+    await v2.close();
+
+    final repo = SqliteLibraryRepository(databaseName: dbPath);
+    expect(await repo.loadNotes(), isEmpty);
+
+    final now = DateTime.now();
+    await repo.insertNote(
+      Note(
+        id: 'n1',
+        title: 'Post-migration note',
+        body: 'Works.',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    expect((await repo.loadNotes()).single.title, 'Post-migration note');
     await repo.close();
   });
 }

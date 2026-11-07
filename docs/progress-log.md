@@ -7,6 +7,38 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Sprint 3 (11 Nov – 17 Nov) — Notes; PDF/AI deferred
+
+> Scope decision (user): skip PDF extraction and AI question generation for
+> now; implement the note creation screen first. Notes are standalone
+> (outside folders) and plain text; folder linking / direct in-folder
+> creation is explicitly planned for later.
+
+### ✅ Note Creation (bottom-nav Notes tab)
+
+- **Model** (`lib/models/note.dart`): standalone `Note` with title, body and
+  real `createdAt`/`updatedAt` timestamps (unlike `StudySet.lastReviewed`).
+- **Schema v3**: `notes` table; `onUpgrade` creates it for existing installs
+  (chained with the v1→v2 migration). Repository interface + SQLite +
+  in-memory implementations extended (`loadNotes` ordered by
+  `updated_at DESC`, insert/update/delete).
+- **UI** (`lib/views/notes_screen.dart`): the bottom-nav Notes index now
+  swaps the dashboard body to a notes list (in-place tab, not a pushed
+  route). Cards show title, 2-line body preview, relative edited label
+  (today/yesterday/date); overflow menu with Edit and Delete (confirmation).
+  Empty state matches the folder empty state. `NoteEditorScreen` has title +
+  expanding multi-line body, Save in the app bar, untitled notes default to
+  "Untitled note"; controllers follow the dispose-in-own-dispose pattern.
+- Import PDF bottom-nav entry remains a placeholder snackbar.
+
+### Verification (Sprint 3 so far)
+
+- `flutter analyze` — **No issues found!**
+- `flutter test` — **23/23 passing**: +notes tab create/edit/delete widget
+  flow, notes SQLite round-trip (incl. `updated_at` bump semantics), and a
+  hand-built v2 → v3 migration test.
+- On-device profile-build smoke test (Android 15): notes tab + editor.
+
 ## Sprint 2 (04 Nov – 10 Nov) — Offline storage & editing
 
 ### ✅ Task 2.2 — SQLite Offline Storage (`lib/data/`)
@@ -212,6 +244,18 @@
 
 > This section is maintained as an ongoing record. It is updated every time
 > progress is logged, per the project's AI-usage documentation requirement.
+
+### Sprint 3 (11 Nov – 17 Nov)
+
+**Kimi Code CLI (AI coding assistant)**
+- Implemented standalone notes end-to-end: `Note` model with real
+  timestamps, SQLite schema v3 + chained migration, repository and
+  `LibraryController` CRUD, the Notes bottom-nav tab (list, relative edited
+  labels, overflow edit/delete) and the note editor form.
+- Tests: 20 → 23 (notes tab flow, notes round-trip, v2→v3 migration).
+- Scope note: PDF extraction and AI question generation deferred by user
+  decision; notes kept standalone and plain text, folder linking planned
+  for later.
 
 ### Sprint 2 (04 Nov – 10 Nov)
 
