@@ -7,7 +7,7 @@ import '../controllers/library_controller.dart';
 import '../models/note.dart';
 import '../theme/mindscroll_theme.dart';
 
-/// Notes tab (bottom-nav index 1) — standalone plain-text notes.
+/// Notes tab (bottom-nav index 1) — rich-text notes with optional folders.
 /// Rendered as the dashboard's body, so it is NOT a Scaffold: the dashboard
 /// owns the Scaffold and the bottom navigation bar.
 class NotesScreen extends StatelessWidget {

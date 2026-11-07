@@ -25,7 +25,7 @@
   - `/c/Projects/flutter_sdk/flutter/bin/dart format --output=none --set-exit-if-changed lib test`
     — **20 files, 0 changes**.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` — **No issues found!**
-  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **34/34 passing**.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **35/35 passing**.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
     — succeeded for the original verification (`app-profile.apk`, 30.1 MB) and
     again after the editor fixes (40.5 MB).
@@ -56,10 +56,10 @@
 
 ## Sprint 3 (11 Nov – 17 Nov) — Notes; PDF/AI deferred
 
-> Scope decision (user): skip PDF extraction and AI question generation for
-> now; implement the note creation screen first. Notes are standalone
-> (outside folders) and plain text; folder linking / direct in-folder
-> creation is explicitly planned for later.
+> Initial scope (superseded by the rich-note redesign above): skip PDF
+> extraction and AI question generation for now; implement note creation first.
+> The initial implementation used standalone plain-text notes outside folders;
+> optional folder linking and rich text were delivered in the later redesign.
 
 ### ✅ Note Creation (bottom-nav Notes tab)
 
@@ -295,17 +295,20 @@
 ### Sprint 3 (11 Nov – 17 Nov)
 
 **Kimi Code CLI (AI coding assistant)**
-- Implemented standalone notes end-to-end: `Note` model with real
-  timestamps, SQLite schema v3 + chained migration, repository and
-  `LibraryController` CRUD, the Notes bottom-nav tab (list, relative edited
-  labels, overflow edit/delete) and the note editor form.
+- Initial implementation (superseded by the later rich-note redesign):
+  standalone plain-text notes with a `Note` model, SQLite schema v3 + chained
+  migration, repository and `LibraryController` CRUD, the Notes bottom-nav tab
+  and the note editor form.
 - Tests: 20 → 23 (notes tab flow, notes round-trip, v2→v3 migration).
 - Diagnosed and fixed Quill focus-node replacement and IME toolbar obstruction;
   added regression tests (32 → 34) and verified continuous soft-keyboard input,
   toolbar formatting, save/reopen and cleanup on the Android profile build.
-- Scope note: PDF extraction and AI question generation deferred by user
-  decision; notes kept standalone and plain text, folder linking planned
-  for later.
+- Final review: committed required generated plugin registrations, added legacy
+  null-Delta save coverage and v3→v4 schema assertions (34 → 35 tests), and
+  clarified that the standalone plain-text implementation was superseded.
+- Initial scope note (superseded): PDF extraction and AI question generation
+  remain deferred by user decision; notes were initially standalone plain text,
+  while the later redesign added optional folders and Quill rich text.
 
 ### Sprint 2 (04 Nov – 10 Nov)
 

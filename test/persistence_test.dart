@@ -399,5 +399,13 @@ void main() {
     expect(note.createdAt.millisecondsSinceEpoch, 1000);
     expect(note.updatedAt.millisecondsSinceEpoch, 2000);
     await repo.close();
+
+    final migrated = await databaseFactory.openDatabase(dbPath);
+    final columns = await migrated.rawQuery('PRAGMA table_info(notes)');
+    expect(
+      columns.map((column) => column['name']),
+      containsAll(['folder_id', 'content_json']),
+    );
+    await migrated.close();
   });
 }

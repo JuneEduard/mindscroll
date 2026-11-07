@@ -151,7 +151,7 @@ flutter run --profile
 
 ```bash
 flutter analyze   # static analysis (0 issues expected)
-flutter test      # 34 tests: existing dashboard/folder/set/question/reel flows,
+flutter test      # 35 tests: existing dashboard/folder/set/question/reel flows,
                   # note create/edit/delete, rich formatting and toolbar state,
                   # stable Quill focus, toolbar IME avoidance, stable saves,
                   # controller folder behavior, SQLite round-trips and v1→v4

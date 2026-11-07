@@ -10,11 +10,11 @@ import 'seed_content.dart';
 /// SQLite-backed [LibraryRepository] (offline-first local storage).
 ///
 /// Schema v4: folders → study_sets → questions, with ON DELETE CASCADE so
-/// deleting a folder removes its sets and their questions, plus standalone
-/// `notes` with nullable `folder_id` (ON DELETE SET NULL) and `content_json`
-/// rich-content columns. Question options are stored as a JSON array string;
-/// `type` distinguishes MCQ from True/False (added in v2, existing rows migrate
-/// to 'mcq'; notes table added in v3).
+/// deleting a folder removes its sets and their questions, plus rich-text
+/// `notes` with optional folder assignment through nullable `folder_id`
+/// (ON DELETE SET NULL) and Delta JSON in `content_json`. Question options are
+/// stored as a JSON array string; `type` distinguishes MCQ from True/False
+/// (added in v2, existing rows migrate to 'mcq'; notes table added in v3).
 ///
 /// [databaseName] defaults to the app database; pass `':memory:'` or a full
 /// path in tests (with `sqflite_common_ffi` as the database factory).

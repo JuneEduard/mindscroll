@@ -29,7 +29,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 34/34 passing), so any later failure is clearly
+   `flutter test` (currently 35/35 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -44,14 +44,16 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 03:13 HKT (UTC+8) by Kimi Code CLI
+- **Last updated:** 2026-11-08 03:25 HKT (UTC+8) by Kimi Code CLI
 - **Branch / HEAD:** `feature/note-authoring` — note-authoring Tasks 1–4
-  complete; editor fixes and documentation committed locally, not pushed.
-- **Working tree:** seven pre-existing generated platform registrant files
-  remain modified; no temporary verification artifacts remain.
-- **Verification (2026-11-08 03:13 HKT):**
+  complete; final-review fixes committed locally, not pushed.
+- **Working tree:** two generated plugin header files have no textual diff and
+  remain unstaged; no temporary verification artifacts remain.
+- **Verification (2026-11-08 03:25 HKT):**
   - Dart format check — 20 files, 0 changes.
-  - `flutter analyze` — no issues; `flutter test` — **34/34 passing**.
+  - `flutter analyze` — no issues; `flutter test` — **35/35 passing**.
+  - Legacy null-Delta notes retain their exact body and save valid Delta JSON;
+    v3→v4 migration coverage asserts both new note columns.
   - Android 15 (2201122G) fixed profile APK build/install succeeded. Continuous
     soft-keyboard typing kept Quill focus; the toolbar stayed above the IME;
     bold formatting survived save/reopen. The verification note was deleted;
@@ -87,6 +89,16 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 03:25 HKT — Kimi Code CLI (final review)
+
+- Committed the five substantive generated plugin registration outputs required
+  by `flutter_quill`; left the two no-textual-diff headers unstaged.
+- Added legacy null-`contentJson` editor-save coverage and v3→v4 schema-column
+  assertions. Both passed against existing behavior; no production behavior
+  change was needed. Corrected stale standalone/plain-text wording.
+- Final format check: 20 files, 0 changes; `flutter analyze`: no issues;
+  `flutter test`: **35/35**. No push.
 
 ### 2026-11-08 03:13 HKT — Kimi Code CLI (editor focus/IME fixes)
 

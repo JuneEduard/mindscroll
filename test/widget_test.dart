@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -413,7 +414,7 @@ void main() {
     expect(find.text('Perfect score — nothing to review.'), findsOneWidget);
   });
 
-  // ---- Sprint 3: standalone notes ----
+  // ---- Sprint 3: notes ----
 
   testWidgets('Notes tab creates, edits and deletes a note', (
     WidgetTester tester,
@@ -482,6 +483,41 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('My Study Folders'), findsOneWidget);
+  });
+
+  testWidgets('Legacy note saves as Delta JSON without changing its body', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    final repository = InMemoryLibraryRepository();
+    const body = 'Legacy plain text\nwith a second line.';
+    final timestamp = DateTime(2026, 1, 2, 13, 2);
+    await repository.insertNote(
+      Note(
+        id: 'legacy-note',
+        title: 'Legacy note',
+        body: body,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      ),
+    );
+    final library = LibraryController(repository: repository);
+    await library.load();
+    expect(library.notes.single.contentJson, isNull);
+
+    await tester.pumpWidget(MindScroll(library: library));
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Legacy note'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final saved = library.notes.single;
+    expect(saved.id, 'legacy-note');
+    expect(saved.body, body);
+    final delta = jsonDecode(saved.contentJson!) as List;
+    expect(Document.fromJson(delta).toPlainText(), '$body\n');
   });
 
   testWidgets(
