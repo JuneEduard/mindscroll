@@ -51,8 +51,8 @@ mechanisms), stays free, and adds AI-assisted question generation.
 | Interactive answer validation: lock, haptics, green/red states, explanation | ✅ Implemented (Sprint 1, < 100 ms feedback path) |
 | Manual study set & folder creation UI | ✅ Implemented (Sprint 1) |
 | Folder detail screen with live metrics | ✅ Implemented (Sprint 1) |
-| Edit / delete sets and questions | 🔜 Sprint 2 |
-| Offline SQLite storage (survives app restart) | 🔜 Sprint 2 |
+| Edit / delete sets and questions | ✅ Implemented (Sprint 2) |
+| Offline SQLite storage (survives app restart) | ✅ Implemented (Sprint 2) |
 | PDF text extraction | 🔜 Sprint 3 |
 | AI question generation (DeepSeek-compatible API) | 🔜 Sprint 3 |
 | Daily streak tracking logic | 🔜 Sprint 4 |
@@ -82,7 +82,9 @@ mechanisms), stays free, and adds AI-assisted question generation.
     (`ChangeNotifier` + `AnimatedBuilder`); quiz engine handles selection lock,
     correctness, haptics trigger point and explanation visibility.
   - *Models* (`lib/models/`) — `Question`, `StudySet`, `StudyFolder`.
-  - *Local data* — SQLite engine + Shared Preferences *(Sprint 2)*.
+  - *Local data* (`lib/data/`) — SQLite (sqflite) repository behind an
+    interface; schema v1 with FK cascade deletes, first-launch seed.
+    `Shared Preferences` planned for settings/streaks *(Sprint 4)*.
   - *External services* — DeepSeek-compatible AI API, OS file picker
     *(Sprint 3)*.
 - **No third-party state-management packages** — native `StatefulWidget` /
@@ -92,21 +94,27 @@ mechanisms), stays free, and adds AI-assisted question generation.
 
 ```
 lib/
-├── main.dart                  # App entry, wires in the theme
+├── main.dart                  # App entry, wires in the theme + library
 ├── theme/mindscroll_theme.dart # Midnight Violet M3 ColorScheme + theme
 ├── models/questions.dart      # Question, StudySet, StudyFolder, StudySetSource
 ├── controllers/
-│   └── quiz_controller.dart   # ChangeNotifier ViewModel + mock content
+│   ├── quiz_controller.dart   # Per-set quiz engine (selection lock, haptics)
+│   └── library_controller.dart # Shared folder/set library (ChangeNotifier)
+├── data/
+│   ├── library_repository.dart    # Repository interface + in-memory impl
+│   ├── sqlite_library_repository.dart # SQLite impl (sqflite), FK cascade
+│   └── seed_content.dart          # First-launch sample content
 └── views/
     ├── dashboard.dart         # Home screen
     ├── reel_quiz_feed.dart    # Vertical snap-scrolling quiz reel
     ├── folder_detail.dart     # Folder contents + metrics
-    ├── create_sheet.dart      # Shared create folder/set bottom sheet
-    └── study_set_card.dart    # Shared study set tile
+    ├── set_editor.dart        # Question editor (add/edit/delete)
+    ├── create_sheet.dart      # Shared create/rename bottom sheet
+    └── study_set_card.dart    # Shared study set tile (with options menu)
 tool/
 └── figma_sync.dart            # Figma REST API → design tokens sync
 fonts/                         # Bundled Inter (OFL)
-docs/progress-log.md           # Sprint 1 engineering log
+docs/progress-log.md           # Sprint engineering log
 docs/AI-HANDOFF.md             # Shared state for switching AI assistants
 ```
 
@@ -128,8 +136,10 @@ flutter run --profile
 
 ```bash
 flutter analyze   # static analysis (0 issues expected)
-flutter test      # widget tests: design render, sheet-cancel regression,
-                  # folder navigation, folder creation
+flutter test      # 12 tests: design render, sheet-cancel regression, folder
+                  # navigation/creation, set & folder edit/delete flows,
+                  # question editor add/delete, reel regression, plus SQLite
+                  # persistence round-trips (sqflite_common_ffi on the host)
 ```
 
 ## Roadmap (proposal schedule)
@@ -137,7 +147,7 @@ flutter test      # widget tests: design render, sheet-cancel regression,
 | Period | Tasks | Milestone | Status |
 |---|---|---|---|
 | 28 Oct – 03 Nov | 1.1, 1.2 | Flutter UI & reel feed working and usable | ✅ Done |
-| 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | 🔜 |
+| 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | ✅ Done |
 | 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | 🔜 |
 | 18 Nov – 27 Nov | 4.2 | Streak tracker completed | 🔜 |
 

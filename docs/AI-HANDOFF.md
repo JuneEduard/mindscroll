@@ -44,40 +44,39 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-07 23:29 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `master` @ `4f6dfe7` — *Theme: finish reel feed
-  theme-role conversion, reconcile docs* (2 commits ahead of `origin/master`,
-  not pushed)
-- **Working tree:** clean at Sprint 2 baseline. Sprint 2 work in progress
-  (uncommitted): `sqflite` 2.4.5 + dev `sqflite_common_ffi` added to
-  `pubspec.yaml`.
-- **Verification (Sprint 2 baseline, 2026-11-07 23:29 HKT):**
+- **Last updated:** 2026-11-08 00:25 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `master` — Sprint 2 code committed, docs commit on top
+  (not pushed; ahead of `origin/master`)
+- **Working tree:** clean
+- **Verification (2026-11-08 00:10–00:25 HKT):**
   - `flutter analyze` — no issues
-  - `flutter test` — 5/5 passing
-- **Sprint status:** Sprint 1 complete; **Sprint 2 (04–10 Nov) IN PROGRESS** —
-  tasks 2.1/2.2: edit/delete sets, folders and questions + SQLite offline
-  persistence. Agreed scope: full editing UI (question editor included);
-  folder delete **cascades** to its sets/questions (with confirmation).
+  - `flutter test` — **12/12 passing** (5 re-based Sprint 1 tests + 5 new
+    edit/delete widget flows + 2 SQLite round-trips via sqflite_common_ffi)
+  - On-device smoke test DONE (Android 15, wireless adb, profile build):
+    fresh install → first-launch DB seed renders; force-stop + relaunch →
+    identical data (persistence confirmed on hardware)
+- **Sprint status:** Sprint 1 complete; **Sprint 2 (04–10 Nov) COMPLETE** —
+  edit/delete sets, folders, questions + SQLite offline persistence all
+  landed. Sprint 3 (11–17 Nov: PDF extraction + AI question generation) not
+  started.
 
 ## Current focus / open items
 
-- Sprint 2 architecture decisions (agreed with user):
-  - New `lib/data/` layer: SQLite schema (folders / study_sets / questions,
-    FK cascade) + repository; mock content becomes the first-launch DB seed.
-  - New `LibraryController` (ChangeNotifier) owns folders/sets; dashboard and
-    folder detail migrate off widget-state lists. Repository behind an
-    interface so widget tests use an in-memory implementation.
-  - Models stay immutable; add `copyWith` for edit flows.
-- On-device smoke test of the theme (from Sprint 1) still pending — fold into
-  Sprint 2 device verification.
+- New architecture: `lib/data/` (`LibraryRepository` interface,
+  `SqliteLibraryRepository`, `InMemoryLibraryRepository` for tests,
+  `seed_content.dart`); `LibraryController` owns folders/sets and all views
+  listen to it. `QuizController` is now a pure per-set quiz engine (mock
+  statics removed — use `seed_content.dart` in tests).
+- `StudySet.lastReviewed` is still a display string; Sprint 4 (streaks)
+  should migrate it to a real timestamp column (schema v2 migration).
+- No known code-level blockers.
 
 ## Next steps
 
-1. Build `lib/data/` (schema + repository + seed).
-2. `LibraryController` + migrate dashboard/folder_detail.
-3. Edit/delete UI for sets and folders; question editor screen.
-4. Tests: edit/delete widget flows + SQLite round-trip via ffi.
-5. Re-verify, commit, update `progress-log.md` + AI-usage log.
+1. Push `master` if the user wants.
+2. Begin Sprint 3: PDF text extraction (OS file picker), DeepSeek-compatible
+   AI question generation; the bottom-nav "Notes / Import PDF" entries are
+   still placeholder snackbars.
 
 ## Environment notes
 
@@ -87,6 +86,26 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 00:25 HKT — Kimi Code CLI (Sprint 2 complete)
+
+- Delivered tasks 2.1/2.2: SQLite offline storage (`lib/data/` — repository
+  interface, sqflite impl with FK cascade schema v1, first-launch seed from
+  former mock content) and full edit/delete UI (set overflow menu, rename-mode
+  CreateSheet, folder rename/delete with cascade confirm, question editor
+  `lib/views/set_editor.dart`).
+- Architecture: new shared `LibraryController` (ChangeNotifier); dashboard and
+  folder detail migrated off widget-state lists; `QuizController` mock statics
+  removed (tests now use `lib/data/seed_content.dart`).
+- Tests: 5 → **12 passing** (rename set, delete set, folder cascade, add/delete
+  question, 2 SQLite round-trips via `sqflite_common_ffi`). One diagnosis of
+  note: the default 800x600 test viewport clipped the first card's menu button
+  behind the bottom nav — fixed with a phone-sized viewport helper in the
+  affected tests.
+- On-device verification (Android 15, profile APK): fresh-install seed render +
+  force-stop/relaunch persistence, confirmed via adb screenshots.
+- Committed code as one Sprint 2 commit; docs in a follow-up commit.
+- **Next:** push if wanted; Sprint 3 (PDF + AI ingestion, 11–17 Nov).
 
 ### 2026-11-07 23:29 HKT — Kimi Code CLI (Sprint 2 kickoff)
 

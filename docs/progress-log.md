@@ -1,11 +1,63 @@
-# MindScroll — Sprint 1 Progress Log
+# MindScroll — Progress Log
 
-> Companion log for the project report. Covers all work completed in Sprint 1,
+> Companion log for the project report. Covers all completed sprints,
 > mapped to the proposal tasks. All development was verified with
-> `flutter analyze` (0 issues) and widget tests (all passing) at each step.
+> `flutter analyze` (0 issues) and the test suite (all passing) at each step.
 >
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
+
+## Sprint 2 (04 Nov – 10 Nov) — Offline storage & editing
+
+### ✅ Task 2.2 — SQLite Offline Storage (`lib/data/`)
+
+- **Schema v1** (`sqlite_library_repository.dart`): `folders` → `study_sets`
+  → `questions` with foreign keys and `ON DELETE CASCADE`; question options
+  stored as JSON; `created_at` orders sets most-recent-first; `PRAGMA
+  foreign_keys = ON` per connection via `onConfigure`.
+- **Repository pattern**: `LibraryRepository` interface with two
+  implementations — `SqliteLibraryRepository` (sqflite, production) and
+  `InMemoryLibraryRepository` (hermetic widget tests). The Sprint 1 mock
+  content moved to `seed_content.dart` and now seeds the DB on first launch.
+- **Persistence verified on the host** via `sqflite_common_ffi` round-trip
+  tests: CRUD survives closing/reopening the database (simulated restart);
+  folder delete cascades to sets and questions.
+- **Offline-first startup**: `main()` awaits `LibraryController.load()` before
+  the first frame, so the UI never renders a loading state.
+
+### ✅ Task 2.1 — Edit/Delete Sets, Folders and Questions
+
+- **Architecture change**: the dashboard's widget-state lists were replaced
+  by a shared `LibraryController` (`ChangeNotifier`, native state management
+  preserved). Dashboard, folder detail and the set editor all listen to it —
+  mutations write through to SQLite and update every screen at once.
+- **Study sets**: overflow menu on `StudySetCard` — Rename (via `CreateSheet`
+  in its new rename mode), Edit questions, Delete (confirmation dialog
+  reports the question cascade).
+- **Folders**: long-press a folder card (dashboard) or the ⋯ button (folder
+  detail) → Rename / Delete. Folder delete **cascades** to its sets and
+  questions after a confirmation dialog that reports how many sets go with
+  it; deleting from the folder detail screen pops back to the dashboard.
+- **Question editor** (`lib/views/set_editor.dart`): per-set question list
+  (number, category, correct-answer letter) with edit/delete actions and an
+  add/edit form (category, prompt, four options, correct-answer
+  `SegmentedButton`, explanation; validates prompt + all options filled).
+  Form screens own and dispose their own `TextEditingController`s (the
+  Sprint 1 `_dependents.isEmpty` pattern).
+- Models stayed immutable; `copyWith` added for edit flows. IDs are
+  microseconds-epoch strings (`set-…`, `q-…`, `folder-…`).
+
+### Verification (Sprint 2 final state)
+
+- `flutter analyze` — **No issues found!**
+- `flutter test` — **12/12 passing**: the 5 Sprint 1 tests (re-based onto the
+  seeded in-memory repository) + rename set, delete set, folder cascade
+  delete, add question, delete question, and 2 SQLite persistence
+  round-trips.
+- On-device profile-build smoke test (Android 15, wireless adb): first-launch
+  DB seed + dashboard render verified.
+
+## Sprint 1 (28 Oct – 03 Nov)
 
 ## Proposal Task Mapping
 
@@ -121,6 +173,27 @@
 
 > This section is maintained as an ongoing record. It is updated every time
 > progress is logged, per the project's AI-usage documentation requirement.
+
+### Sprint 2 (04 Nov – 10 Nov)
+
+**Kimi Code CLI (AI coding assistant)**
+- Designed and implemented the SQLite data layer: schema v1 with FK cascade
+  deletes, `LibraryRepository` interface + `SqliteLibraryRepository`
+  (sqflite) + hermetic `InMemoryLibraryRepository` for tests, first-launch
+  seeding from the former mock content.
+- Introduced the shared `LibraryController` (ChangeNotifier) and migrated the
+  dashboard and folder detail off widget-state lists, preserving the
+  project's native-state-management constraint.
+- Built the Sprint 2 editing UI: study-set overflow menu, rename-mode
+  `CreateSheet`, folder rename/delete with cascade confirmation, and the
+  question editor (`set_editor.dart`) with a validated add/edit form.
+- Extended the test suite from 5 to 12 tests: edit/delete widget flows and
+  SQLite persistence round-trips via `sqflite_common_ffi`; diagnosed a test
+  hit-test failure caused by the default 800x600 test viewport clipping the
+  card menu behind the bottom navigation bar (fixed with a phone-sized
+  viewport in the affected tests).
+- Verification: `flutter analyze` (0 issues), `flutter test` (12/12),
+  on-device profile-build smoke test.
 
 ### Sprint 1 (28 Oct – 03 Nov)
 
