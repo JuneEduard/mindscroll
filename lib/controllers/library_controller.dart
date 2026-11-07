@@ -69,11 +69,16 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Cascade delete: the folder's sets and their questions go with it.
+  /// Cascade delete: the folder's sets and their questions go with it;
+  /// notes keep their body and Delta JSON content with folder linking cleared.
   Future<void> deleteFolder(String folderId) async {
     await repository.deleteFolder(folderId);
     _folders = _folders.where((f) => f.id != folderId).toList();
     _studySets = _studySets.where((s) => s.folderId != folderId).toList();
+    _notes = [
+      for (final note in _notes)
+        if (note.folderId == folderId) note.copyWith(folderId: null) else note,
+    ];
     notifyListeners();
   }
 
@@ -152,14 +157,16 @@ class LibraryController extends ChangeNotifier {
   /// Fresh id for a new question, exposed so the editor can build the model.
   String newQuestionId() => _newId('q');
 
-  // ---- Notes (standalone — folder linking is a later feature) ----
+  // ---- Notes (optional folder linking and Delta JSON content) ----
 
   /// Creates a note when [id] is null, otherwise updates the existing one.
   /// Edits bump `updatedAt` and move the note to the top of the list.
-  Future<void> saveNote({
+  Future<String?> saveNote({
     String? id,
     required String title,
     required String body,
+    String? folderId,
+    String? contentJson,
   }) async {
     final now = DateTime.now();
     if (id == null) {
@@ -167,23 +174,30 @@ class LibraryController extends ChangeNotifier {
         id: _newId('note'),
         title: title,
         body: body,
+        folderId: folderId,
+        contentJson: contentJson,
         createdAt: now,
         updatedAt: now,
       );
       await repository.insertNote(note);
       _notes = [note, ..._notes];
-    } else {
-      final index = _notes.indexWhere((n) => n.id == id);
-      if (index < 0) return;
-      final updated = _notes[index].copyWith(
-        title: title,
-        body: body,
-        updatedAt: now,
-      );
-      await repository.updateNote(updated);
-      _notes = [updated, ..._notes.where((n) => n.id != id)];
+      notifyListeners();
+      return note.id;
     }
+
+    final index = _notes.indexWhere((n) => n.id == id);
+    if (index < 0) return null;
+    final updated = _notes[index].copyWith(
+      title: title,
+      body: body,
+      folderId: folderId,
+      contentJson: contentJson,
+      updatedAt: now,
+    );
+    await repository.updateNote(updated);
+    _notes = [updated, ..._notes.where((n) => n.id != id)];
     notifyListeners();
+    return updated.id;
   }
 
   Future<void> deleteNote(String noteId) async {

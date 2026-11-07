@@ -1,13 +1,9 @@
-/// A standalone note (not tied to a folder — folder linking is a later
-/// feature). Plain-text body; usable as AI question-generation input in a
-/// later sprint.
 class Note {
   final String id;
   final String title;
   final String body;
-
-  /// Real timestamps (epoch ms in SQLite) — unlike StudySet.lastReviewed,
-  /// which is still a display string.
+  final String? folderId;
+  final String? contentJson;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -15,14 +11,20 @@ class Note {
     required this.id,
     required this.title,
     required this.body,
+    this.folderId,
+    this.contentJson,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  static const _unset = Object();
 
   Note copyWith({
     String? id,
     String? title,
     String? body,
+    Object? folderId = _unset,
+    String? contentJson,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -30,6 +32,10 @@ class Note {
       id: id ?? this.id,
       title: title ?? this.title,
       body: body ?? this.body,
+      folderId: identical(folderId, _unset)
+          ? this.folderId
+          : folderId as String?,
+      contentJson: contentJson ?? this.contentJson,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

@@ -15,7 +15,8 @@ abstract class LibraryRepository {
   Future<void> insertFolder(StudyFolder folder);
   Future<void> updateFolder(StudyFolder folder);
 
-  /// Deleting a folder cascades to its study sets and their questions.
+  /// Deleting a folder cascades to its study sets and their questions;
+  /// notes are preserved with optional folder linking cleared.
   Future<void> deleteFolder(String folderId);
 
   Future<void> insertStudySet(StudySet studySet);
@@ -66,6 +67,11 @@ class InMemoryLibraryRepository implements LibraryRepository {
   Future<void> deleteFolder(String folderId) async {
     folders.removeWhere((f) => f.id == folderId);
     studySets.removeWhere((s) => s.folderId == folderId); // cascade
+    for (var i = 0; i < notes.length; i++) {
+      if (notes[i].folderId == folderId) {
+        notes[i] = notes[i].copyWith(folderId: null);
+      }
+    }
   }
 
   @override
