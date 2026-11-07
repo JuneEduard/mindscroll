@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:mindscroll/controllers/library_controller.dart';
 import 'package:mindscroll/data/library_repository.dart';
 import 'package:mindscroll/data/seed_content.dart';
 import 'package:mindscroll/main.dart';
+import 'package:mindscroll/models/note.dart';
 import 'package:mindscroll/models/questions.dart';
 import 'package:mindscroll/views/reel_quiz_feed.dart';
 
@@ -14,6 +17,20 @@ Future<MindScroll> seededApp() async {
   final library = LibraryController(repository: InMemoryLibraryRepository());
   await library.load();
   return MindScroll(library: library);
+}
+
+class DelayedNoteRepository extends InMemoryLibraryRepository {
+  final Completer<void> _insertGate = Completer<void>();
+  int insertNoteCalls = 0;
+
+  void completeInsert() => _insertGate.complete();
+
+  @override
+  Future<void> insertNote(Note note) async {
+    insertNoteCalls++;
+    await _insertGate.future;
+    await super.insertNote(note);
+  }
 }
 
 /// The default 800x600 test surface cuts the first study-set card's menu
@@ -635,6 +652,106 @@ void main() {
     expect(library.notes, isEmpty);
     expect(find.text('No notes yet'), findsOneWidget);
   });
+
+  testWidgets('Concurrent saves insert once and preserve newer edits', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    final repository = DelayedNoteRepository();
+    final library = LibraryController(repository: repository);
+    await library.load();
+    await tester.pumpWidget(MindScroll(library: library));
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ New Note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Architecture');
+
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    final saveDisabledWhilePending =
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed ==
+        null;
+
+    await tester.enterText(find.byType(TextField), 'Architecture revised');
+    await tester.pump();
+    expect(find.text('Editing'), findsOneWidget);
+    repository.completeInsert();
+    await tester.pumpAndSettle();
+
+    expect(repository.insertNoteCalls, 1);
+    expect(saveDisabledWhilePending, isTrue);
+    expect(library.notes, hasLength(1));
+    expect(library.notes.single.title, 'Architecture');
+    expect(find.text('All changes saved'), findsNothing);
+    expect(find.text('Editing'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets(
+    'Selection changes preserve saved status and refresh the toolbar',
+    (WidgetTester tester) async {
+      usePhoneViewport(tester);
+      await tester.pumpWidget(await seededApp());
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+ New Note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Architecture');
+
+      final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+      editor.controller.replaceText(
+        0,
+        0,
+        'Bold move',
+        const TextSelection.collapsed(offset: 9),
+      );
+      editor.controller.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 4),
+        ChangeSource.local,
+      );
+      await tester.tap(find.byTooltip('Bold'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('All changes saved'), findsOneWidget);
+
+      Material boldButtonMaterial() => tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.descendant(
+                of: find.byTooltip('Bold'),
+                matching: find.byType(InkWell),
+              ),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(
+        boldButtonMaterial().color,
+        Theme.of(tester.element(find.text('Save')))
+            .colorScheme
+            .primaryContainer,
+      );
+
+      editor.controller.updateSelection(
+        const TextSelection.collapsed(offset: 6),
+        ChangeSource.local,
+      );
+      await tester.pump();
+
+      expect(find.text('All changes saved'), findsOneWidget);
+      expect(boldButtonMaterial().color, Colors.transparent);
+    },
+  );
 
   test('markReviewed updates and persists the review label', () async {
     final library = LibraryController(repository: InMemoryLibraryRepository());

@@ -316,7 +316,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   late String _folderValue = widget.existing?.folderId ?? _noFolder;
   late String? _savedNoteId = widget.existing?.id;
   late DateTime? _savedAt = widget.existing?.updatedAt;
+  late String _lastTitle = _titleController.text;
+  late String _lastDocument = _documentJson;
   bool _saved = false;
+  bool _saving = false;
+  int _revision = 0;
 
   static Document _loadDocument(Note? note) {
     if (note == null) return Document();
@@ -330,18 +334,42 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     return text.endsWith('\n') ? text.substring(0, text.length - 1) : text;
   }
 
+  String get _documentJson =>
+      jsonEncode(_quillController.document.toDelta().toJson());
+
   int get _wordCount => RegExp(r'\S+').allMatches(_plainBody).length;
 
   void _editingChanged() {
     if (!mounted) return;
-    setState(() => _saved = false);
+    setState(() {
+      _revision++;
+      _saved = false;
+    });
+  }
+
+  void _titleChanged() {
+    final title = _titleController.text;
+    if (title == _lastTitle) return;
+    _lastTitle = title;
+    _editingChanged();
+  }
+
+  void _quillChanged() {
+    if (!mounted) return;
+    final document = _documentJson;
+    if (document == _lastDocument) {
+      setState(() {});
+      return;
+    }
+    _lastDocument = document;
+    _editingChanged();
   }
 
   @override
   void initState() {
     super.initState();
-    _titleController.addListener(_editingChanged);
-    _quillController.addListener(_editingChanged);
+    _titleController.addListener(_titleChanged);
+    _quillController.addListener(_quillChanged);
   }
 
   @override
@@ -352,6 +380,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final title = _titleController.text.trim();
     final body = _plainBody;
     if (title.isEmpty && body.trim().isEmpty) {
@@ -360,23 +389,31 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
         ..showSnackBar(const SnackBar(content: Text('Nothing to save')));
       return;
     }
-    final id = await widget.library.saveNote(
-      id: _savedNoteId,
-      title: title.isEmpty ? 'Untitled note' : title,
-      body: body,
-      folderId: _folderValue == _noFolder ? null : _folderValue,
-      contentJson: jsonEncode(_quillController.document.toDelta().toJson()),
-    );
-    if (!mounted || id == null) return;
-    final savedNote = widget.library.notes.firstWhere((note) => note.id == id);
-    setState(() {
-      _savedNoteId = id;
-      _savedAt = savedNote.updatedAt;
-      _saved = true;
-    });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Note saved')));
+    final revision = _revision;
+    setState(() => _saving = true);
+    try {
+      final id = await widget.library.saveNote(
+        id: _savedNoteId,
+        title: title.isEmpty ? 'Untitled note' : title,
+        body: body,
+        folderId: _folderValue == _noFolder ? null : _folderValue,
+        contentJson: _documentJson,
+      );
+      if (!mounted || id == null) return;
+      final savedNote = widget.library.notes.firstWhere(
+        (note) => note.id == id,
+      );
+      setState(() {
+        _savedNoteId = id;
+        _savedAt = savedNote.updatedAt;
+        _saved = revision == _revision;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Note saved')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _delete() async {
@@ -478,7 +515,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: FilledButton.icon(
-              onPressed: _save,
+              onPressed: _saving ? null : _save,
               icon: const Icon(Icons.check, size: 18),
               label: const Text('Save'),
             ),
@@ -527,10 +564,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 ],
                 onChanged: (value) {
                   if (value == null) return;
-                  setState(() {
-                    _folderValue = value;
-                    _saved = false;
-                  });
+                  _folderValue = value;
+                  _editingChanged();
                 },
               ),
               const SizedBox(height: 28),
