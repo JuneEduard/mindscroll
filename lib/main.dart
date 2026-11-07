@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 
+import 'controllers/library_controller.dart';
+import 'data/sqlite_library_repository.dart';
 import 'theme/mindscroll_theme.dart';
 import 'views/dashboard.dart';
 
-void main() {
-  runApp(const MindScroll());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final library = LibraryController(repository: SqliteLibraryRepository());
+  await library.load(); // offline-first: DB is ready before the first frame
+  runApp(MindScroll(library: library));
 }
 
 class MindScroll extends StatelessWidget {
-  const MindScroll({super.key});
+  const MindScroll({super.key, required this.library});
+
+  final LibraryController library;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +23,7 @@ class MindScroll extends StatelessWidget {
       title: 'MindScroll',
       debugShowCheckedModeBanner: false,
       theme: mindScrollDarkTheme,
-      home: const Dashboard(),
+      home: Dashboard(library: library),
     );
   }
 }

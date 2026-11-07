@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../controllers/quiz_controller.dart';
+import '../controllers/library_controller.dart';
 import '../models/questions.dart';
 import '../theme/mindscroll_theme.dart';
 import 'create_sheet.dart';
 import 'folder_detail.dart';
 import 'reel_quiz_feed.dart';
+import 'set_editor.dart';
 import 'study_set_card.dart';
 
 /// Dashboard (Screen 1) — UI adapted from the Figma Make prototype.
-/// Pure presentation layer; content comes from QuizController's mock data
-/// and local StatefulWidget state (native state management only).
+/// Pure presentation layer; content comes from [LibraryController]
+/// (SQLite-backed, ChangeNotifier) which this view listens to via
+/// [AnimatedBuilder].
 class Dashboard extends StatefulWidget {
-  const Dashboard({super.key});
+  const Dashboard({super.key, required this.library});
+
+  final LibraryController library;
 
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -22,15 +26,11 @@ class Dashboard extends StatefulWidget {
 class _DashboardState extends State<Dashboard> {
   int _selectedNavigationIndex = 0;
 
-  late final List<StudyFolder> _folders = [...QuizController.mockFolders];
-  late final List<StudySet> _studySets = [...QuizController.mockStudySets];
+  LibraryController get _library => widget.library;
 
   // ---- Derived stats ----
-  int _setCount(String folderId) =>
-      _studySets.where((s) => s.folderId == folderId).length;
-
-  int _questionCount(String folderId) => _studySets
-      .where((s) => s.folderId == folderId)
+  int _questionCount(String folderId) => _library
+      .setsInFolder(folderId)
       .fold(0, (sum, s) => sum + s.questions.length);
 
   void _showMessage(String message) {
@@ -50,35 +50,136 @@ class _DashboardState extends State<Dashboard> {
     final title = await CreateSheet.show(context, isFolder: isFolder);
     if (title == null || title.trim().isEmpty || !mounted) return;
 
-    setState(() {
-      if (isFolder) {
-        _folders.add(
-          StudyFolder(
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
-            name: title.trim(),
-          ),
-        );
-      } else {
-        _studySets.insert(
-          0,
-          StudySet(
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
-            title: title.trim(),
-            folderId: _folders.first.id,
-            source: StudySetSource.manual,
-            questions: const [], // questions are added via Notes (next sprint)
-          ),
-        );
+    if (isFolder) {
+      await _library.createFolder(title.trim());
+    } else {
+      if (_library.folders.isEmpty) {
+        _showMessage('Create a folder first');
+        return;
       }
-    });
+      await _library.createStudySet(
+        title: title.trim(),
+        folderId: _library.folders.first.id,
+      );
+    }
+    if (mounted) {
+      _showMessage(isFolder ? 'Folder created' : 'Study set created');
+    }
+  }
 
-    _showMessage(isFolder ? 'Folder created' : 'Study set created');
+  // ---- Study set edit / delete (Sprint 2) ----
+  Future<void> _onSetAction(StudySet studySet, StudySetAction action) async {
+    switch (action) {
+      case StudySetAction.rename:
+        final title = await CreateSheet.show(
+          context,
+          isFolder: false,
+          initialValue: studySet.title,
+        );
+        if (title == null || title.trim().isEmpty || !mounted) return;
+        await _library.renameStudySet(studySet.id, title.trim());
+        if (mounted) _showMessage('Study set renamed');
+      case StudySetAction.editQuestions:
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                SetEditorScreen(setId: studySet.id, library: _library),
+          ),
+        );
+      case StudySetAction.delete:
+        final confirmed = await _confirmDelete(
+          title: 'Delete "${studySet.title}"?',
+          message:
+              'The set and its ${studySet.questions.length} questions will be permanently deleted.',
+        );
+        if (!confirmed || !mounted) return;
+        await _library.deleteStudySet(studySet.id);
+        if (mounted) _showMessage('Study set deleted');
+    }
+  }
+
+  // ---- Folder rename / delete (long-press the folder card) ----
+  Future<void> _showFolderOptions(StudyFolder folder) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Rename folder'),
+              onTap: () => Navigator.pop(context, 'rename'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                'Delete folder',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              onTap: () => Navigator.pop(context, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+
+    if (action == 'rename') {
+      final name = await CreateSheet.show(
+        context,
+        isFolder: true,
+        initialValue: folder.name,
+      );
+      if (name == null || name.trim().isEmpty || !mounted) return;
+      await _library.renameFolder(folder.id, name.trim());
+      if (mounted) _showMessage('Folder renamed');
+    } else {
+      final setCount = _library.setsInFolder(folder.id).length;
+      final confirmed = await _confirmDelete(
+        title: 'Delete "${folder.name}"?',
+        message: setCount == 0
+            ? 'This folder is empty.'
+            : 'This also deletes the $setCount study sets inside it and their questions.',
+      );
+      if (!confirmed || !mounted) return;
+      await _library.deleteFolder(folder.id);
+      if (mounted) _showMessage('Folder deleted');
+    }
+  }
+
+  Future<bool> _confirmDelete({
+    required String title,
+    required String message,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   // ---- Start quiz (kept from Sprint 1 — not part of the Figma mock) ----
   void _startQuiz(StudySet studySet) {
     if (studySet.questions.isEmpty) {
-      _showMessage('No questions yet — add some via Notes');
+      _showMessage('No questions yet — add some via Edit questions');
       return;
     }
     Navigator.push(
@@ -92,116 +193,128 @@ class _DashboardState extends State<Dashboard> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => FolderDetailScreen(
-          folder: folder,
-          allSets: _studySets, // live list — counts refresh on return
-        ),
+        builder: (_) =>
+            FolderDetailScreen(folderId: folder.id, library: _library),
       ),
-    ).then((_) {
-      if (mounted) setState(() {});
-    });
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // The create sheet lifts itself above the keyboard via its own
-      // viewInsets padding. Resizing the body here would relayout the whole
-      // dashboard (shrinkWrap grids + slivers) on EVERY keyboard animation
-      // frame — that was the lag when creating folders/sets.
-      resizeToAvoidBottomInset: false,
-      body: SafeArea(
-        bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(child: _buildHeader()),
-            SliverPadding(
-              padding: const EdgeInsets.all(16),
-              sliver: SliverList.list(
-                children: [
-                  _SectionHeader(
-                    title: 'My Study Folders',
-                    action: '+ New Folder',
-                    onActionPressed: () => _showCreateSheet(isFolder: true),
-                  ),
-                  const SizedBox(height: 16),
-                  // 2-row grid that scrolls horizontally once it exceeds
-                  // the screen width. Row height = (container - spacing) / 2;
-                  // 252 gives each card 120px, comfortably fitting the
-                  // ~110px of content (padding + 2-line title + subtitle).
-                  SizedBox(
-                    height: 252,
-                    child: GridView.builder(
-                      scrollDirection: Axis.horizontal,
-                      shrinkWrap: true,
-                      itemCount: _folders.length,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                            // childAspectRatio = crossAxis/mainAxis = height/width
-                            // for a horizontal grid. 120/0.67 ≈ 180px wide cards.
-                            childAspectRatio: 0.67,
-                          ),
-                      itemBuilder: (context, index) {
-                        final folder = _folders[index];
-                        return _FolderCard(
-                          title: folder.name,
-                          details:
-                              '${_setCount(folder.id)} Sets • ${_questionCount(folder.id)} Qs',
-                          onTap: () => _openFolder(folder),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-              sliver: SliverList.list(
-                children: [
-                  _SectionHeader(
-                    title: 'Recent Study Sets',
-                    action: '+ Create Study Set',
-                    onActionPressed: () => _showCreateSheet(isFolder: false),
-                  ),
-                  const SizedBox(height: 12),
-                  // Naturally-sized cards in a single column — a fixed-height
-                  // grid would reintroduce the overflow problem.
-                  Column(
+    return AnimatedBuilder(
+      animation: _library,
+      builder: (context, _) {
+        final folders = _library.folders;
+        final studySets = _library.studySets;
+
+        return Scaffold(
+          // The create sheet lifts itself above the keyboard via its own
+          // viewInsets padding. Resizing the body here would relayout the
+          // whole dashboard (shrinkWrap grids + slivers) on EVERY keyboard
+          // animation frame — that was the lag when creating folders/sets.
+          resizeToAvoidBottomInset: false,
+          body: SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: _buildHeader()),
+                SliverPadding(
+                  padding: const EdgeInsets.all(16),
+                  sliver: SliverList.list(
                     children: [
-                      for (
-                        var index = 0;
-                        index < _studySets.length;
-                        index++
-                      ) ...[
-                        StudySetCard(
-                          studySet: _studySets[index],
-                          onStart: () => _startQuiz(_studySets[index]),
+                      _SectionHeader(
+                        title: 'My Study Folders',
+                        action: '+ New Folder',
+                        onActionPressed: () => _showCreateSheet(isFolder: true),
+                      ),
+                      const SizedBox(height: 16),
+                      // 2-row grid that scrolls horizontally once it exceeds
+                      // the screen width. Row height = (container - spacing) / 2;
+                      // 252 gives each card 120px, comfortably fitting the
+                      // ~110px of content (padding + 2-line title + subtitle).
+                      SizedBox(
+                        height: 252,
+                        child: GridView.builder(
+                          scrollDirection: Axis.horizontal,
+                          shrinkWrap: true,
+                          itemCount: folders.length,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                                // childAspectRatio = crossAxis/mainAxis =
+                                // height/width for a horizontal grid.
+                                // 120/0.67 ≈ 180px wide cards.
+                                childAspectRatio: 0.67,
+                              ),
+                          itemBuilder: (context, index) {
+                            final folder = folders[index];
+                            return _FolderCard(
+                              title: folder.name,
+                              details:
+                                  '${_library.setsInFolder(folder.id).length} Sets • ${_questionCount(folder.id)} Qs',
+                              onTap: () => _openFolder(folder),
+                              onLongPress: () => _showFolderOptions(folder),
+                            );
+                          },
                         ),
-                        if (index != _studySets.length - 1)
-                          const SizedBox(height: 12),
-                      ],
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                ],
-              ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                  sliver: SliverList.list(
+                    children: [
+                      _SectionHeader(
+                        title: 'Recent Study Sets',
+                        action: '+ Create Study Set',
+                        onActionPressed: () =>
+                            _showCreateSheet(isFolder: false),
+                      ),
+                      const SizedBox(height: 12),
+                      // Naturally-sized cards in a single column — a
+                      // fixed-height grid would reintroduce the overflow
+                      // problem.
+                      Column(
+                        children: [
+                          for (
+                            var index = 0;
+                            index < studySets.length;
+                            index++
+                          ) ...[
+                            StudySetCard(
+                              studySet: studySets[index],
+                              onStart: () => _startQuiz(studySets[index]),
+                              onAction: (action) =>
+                                  _onSetAction(studySets[index], action),
+                            ),
+                            if (index != studySets.length - 1)
+                              const SizedBox(height: 12),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _BottomNavigation(
-        selectedIndex: _selectedNavigationIndex,
-        onSelected: (index) {
-          setState(() => _selectedNavigationIndex = index);
-          if (index != 0) {
-            _showMessage(index == 1 ? 'Notes selected' : 'Import PDF selected');
-          }
-        },
-      ),
+          ),
+          bottomNavigationBar: _BottomNavigation(
+            selectedIndex: _selectedNavigationIndex,
+            onSelected: (index) {
+              setState(() => _selectedNavigationIndex = index);
+              if (index != 0) {
+                _showMessage(
+                  index == 1 ? 'Notes selected' : 'Import PDF selected',
+                );
+              }
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -320,11 +433,13 @@ class _FolderCard extends StatelessWidget {
     required this.title,
     required this.details,
     required this.onTap,
+    required this.onLongPress,
   });
 
   final String title;
   final String details;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -334,6 +449,7 @@ class _FolderCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -367,9 +483,6 @@ class _FolderCard extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Study set card
-// ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // Bottom navigation — Figma SVG icons, 64px, top divider
 // ---------------------------------------------------------------------------

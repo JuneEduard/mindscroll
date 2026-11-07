@@ -1,36 +1,34 @@
 import 'package:flutter/material.dart';
 
+import '../controllers/library_controller.dart';
 import '../models/questions.dart';
 import '../theme/mindscroll_theme.dart';
 import 'create_sheet.dart';
 import 'reel_quiz_feed.dart';
+import 'set_editor.dart';
 import 'study_set_card.dart';
 
 /// Folder detail screen (from the Figma v2 prototype): header card with
 /// folder metrics, the study sets inside the folder, and an empty state.
 ///
-/// [allSets] is the dashboard's live list — sets created here are inserted
-/// into it, so the dashboard's folder counts refresh on return.
+/// Content comes live from [LibraryController] — folder/set metrics refresh
+/// on every mutation, here and on the dashboard behind it.
 class FolderDetailScreen extends StatefulWidget {
   const FolderDetailScreen({
     super.key,
-    required this.folder,
-    required this.allSets,
+    required this.folderId,
+    required this.library,
   });
 
-  final StudyFolder folder;
-  final List<StudySet> allSets;
+  final String folderId;
+  final LibraryController library;
 
   @override
   State<FolderDetailScreen> createState() => _FolderDetailScreenState();
 }
 
 class _FolderDetailScreenState extends State<FolderDetailScreen> {
-  List<StudySet> get _sets =>
-      widget.allSets.where((s) => s.folderId == widget.folder.id).toList();
-
-  int get _totalQuestions =>
-      _sets.fold(0, (sum, s) => sum + s.questions.length);
+  LibraryController get _library => widget.library;
 
   void _showMessage(String message) {
     final messenger = ScaffoldMessenger.of(context);
@@ -48,25 +46,135 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
     final title = await CreateSheet.show(context, isFolder: false);
     if (title == null || title.trim().isEmpty || !mounted) return;
 
-    setState(() {
-      widget.allSets.insert(
-        0,
-        StudySet(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          title: title.trim(),
-          folderId: widget.folder.id,
-          source: StudySetSource.manual,
-          questions: const [], // questions are added via Notes (next sprint)
+    await _library.createStudySet(
+      title: title.trim(),
+      folderId: widget.folderId,
+    );
+    if (mounted) _showMessage('Study set created');
+  }
+
+  // ---- Folder options (Sprint 2): rename / delete ----
+  Future<void> _showFolderOptions() async {
+    final folder = _library.folderById(widget.folderId);
+    if (folder == null) return;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Rename folder'),
+              onTap: () => Navigator.pop(context, 'rename'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                'Delete folder',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              onTap: () => Navigator.pop(context, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+
+    if (action == 'rename') {
+      final name = await CreateSheet.show(
+        context,
+        isFolder: true,
+        initialValue: folder.name,
+      );
+      if (name == null || name.trim().isEmpty || !mounted) return;
+      await _library.renameFolder(folder.id, name.trim());
+      if (mounted) _showMessage('Folder renamed');
+    } else {
+      final setCount = _library.setsInFolder(folder.id).length;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Delete "${folder.name}"?'),
+          content: Text(
+            setCount == 0
+                ? 'This folder is empty.'
+                : 'This also deletes the $setCount study sets inside it and their questions.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete'),
+            ),
+          ],
         ),
       );
-    });
-    _showMessage('Study set created');
+      if (confirmed != true || !mounted) return;
+      await _library.deleteFolder(folder.id);
+      // The folder is gone — return to the dashboard.
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  // ---- Study set edit / delete (Sprint 2) ----
+  Future<void> _onSetAction(StudySet studySet, StudySetAction action) async {
+    switch (action) {
+      case StudySetAction.rename:
+        final title = await CreateSheet.show(
+          context,
+          isFolder: false,
+          initialValue: studySet.title,
+        );
+        if (title == null || title.trim().isEmpty || !mounted) return;
+        await _library.renameStudySet(studySet.id, title.trim());
+        if (mounted) _showMessage('Study set renamed');
+      case StudySetAction.editQuestions:
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                SetEditorScreen(setId: studySet.id, library: _library),
+          ),
+        );
+      case StudySetAction.delete:
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('Delete "${studySet.title}"?'),
+            content: Text(
+              'The set and its ${studySet.questions.length} questions will be permanently deleted.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        await _library.deleteStudySet(studySet.id);
+        if (mounted) _showMessage('Study set deleted');
+    }
   }
 
   // ---- Start quiz (Sprint 1 functionality, not in the Figma mock) ----
   void _startQuiz(StudySet studySet) {
     if (studySet.questions.isEmpty) {
-      _showMessage('No questions yet — add some via Notes');
+      _showMessage('No questions yet — add some via Edit questions');
       return;
     }
     Navigator.push(
@@ -77,134 +185,153 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sets = _sets;
+    return AnimatedBuilder(
+      animation: _library,
+      builder: (context, _) {
+        final folder = _library.folderById(widget.folderId);
+        if (folder == null) {
+          // Folder was deleted — this screen pops itself right after delete,
+          // so this is just a guard against a stale frame.
+          return const Scaffold(body: SizedBox.shrink());
+        }
+        final sets = _library.setsInFolder(folder.id);
+        final totalQuestions = sets.fold(
+          0,
+          (sum, s) => sum + s.questions.length,
+        );
 
-    return Scaffold(
-      // See dashboard.dart — avoid per-frame relayout when the keyboard
-      // opens for the create sheet.
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        // Colors come from the theme's appBarTheme
-        // (surfaceContainerLowest / onSurface, no surface tint).
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: Text(
-          'Folder',
-          style: inter(fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Folder options',
-            onPressed: () => _showMessage('Folder options opened'),
-            icon: const Icon(Icons.more_horiz),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            // ---- Folder header card ----
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(16),
+        return Scaffold(
+          // See dashboard.dart — avoid per-frame relayout when the keyboard
+          // opens for the create sheet.
+          resizeToAvoidBottomInset: false,
+          appBar: AppBar(
+            // Colors come from the theme's appBarTheme
+            // (surfaceContainerLowest / onSurface, no surface tint).
+            leading: IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.arrow_back),
+            ),
+            title: Text(
+              'Folder',
+              style: inter(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'Folder options',
+                onPressed: _showFolderOptions,
+                icon: const Icon(Icons.more_horiz),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text('📁', style: TextStyle(fontSize: 22)),
+            ],
+          ),
+          body: SafeArea(
+            top: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                // ---- Folder header card ----
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.folder.name,
-                    style: inter(
-                      fontSize: 22,
-                      height: 1.25,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: _FolderMetric(
-                          label: 'Study sets',
-                          value: '${sets.length}',
+                      Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text('📁', style: TextStyle(fontSize: 22)),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        folder.name,
+                        style: inter(
+                          fontSize: 22,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _FolderMetric(
-                          label: 'Questions',
-                          value: '$_totalQuestions',
-                        ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _FolderMetric(
+                              label: 'Study sets',
+                              value: '${sets.length}',
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _FolderMetric(
+                              label: 'Questions',
+                              value: '$totalQuestions',
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 28),
-            // ---- Study sets in this folder ----
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Study Sets',
-                    style: inter(
-                      fontSize: 16,
-                      height: 22 / 16,
-                      fontWeight: FontWeight.w700,
+                ),
+                const SizedBox(height: 28),
+                // ---- Study sets in this folder ----
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Study Sets',
+                        style: inter(
+                          fontSize: 16,
+                          height: 22 / 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                  ),
+                    // primary foreground comes from the theme's
+                    // textButtonTheme.
+                    TextButton(
+                      onPressed: _createStudySet,
+                      style: TextButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        '+ Create Study Set',
+                        style: inter(fontSize: 14, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  ],
                 ),
-                // primary foreground comes from the theme's textButtonTheme.
-                TextButton(
-                  onPressed: _createStudySet,
-                  style: TextButton.styleFrom(
-                    minimumSize: Size.zero,
-                    padding: EdgeInsets.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                const SizedBox(height: 12),
+                if (sets.isEmpty)
+                  _EmptyFolderState(onCreatePressed: _createStudySet)
+                else
+                  Column(
+                    children: [
+                      for (var index = 0; index < sets.length; index++) ...[
+                        StudySetCard(
+                          studySet: sets[index],
+                          onStart: () => _startQuiz(sets[index]),
+                          onAction: (action) =>
+                              _onSetAction(sets[index], action),
+                        ),
+                        if (index != sets.length - 1)
+                          const SizedBox(height: 12),
+                      ],
+                    ],
                   ),
-                  child: Text(
-                    '+ Create Study Set',
-                    style: inter(fontSize: 14, fontWeight: FontWeight.w500),
-                  ),
-                ),
               ],
             ),
-            const SizedBox(height: 12),
-            if (sets.isEmpty)
-              _EmptyFolderState(onCreatePressed: _createStudySet)
-            else
-              Column(
-                children: [
-                  for (var index = 0; index < sets.length; index++) ...[
-                    StudySetCard(
-                      studySet: sets[index],
-                      onStart: () => _startQuiz(sets[index]),
-                    ),
-                    if (index != sets.length - 1) const SizedBox(height: 12),
-                  ],
-                ],
-              ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

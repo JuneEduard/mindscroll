@@ -1,0 +1,117 @@
+import '../models/questions.dart';
+import 'seed_content.dart';
+
+/// Persistence boundary for folders, study sets and questions.
+///
+/// The app uses [SqliteLibraryRepository]; widget tests use
+/// [InMemoryLibraryRepository] so they stay hermetic (no SQLite on the host).
+abstract class LibraryRepository {
+  Future<List<StudyFolder>> loadFolders();
+
+  /// Sets ordered most-recent-first, each with its questions attached.
+  Future<List<StudySet>> loadStudySets();
+
+  Future<void> insertFolder(StudyFolder folder);
+  Future<void> updateFolder(StudyFolder folder);
+
+  /// Deleting a folder cascades to its study sets and their questions.
+  Future<void> deleteFolder(String folderId);
+
+  Future<void> insertStudySet(StudySet studySet);
+  Future<void> updateStudySet(StudySet studySet);
+  Future<void> deleteStudySet(String studySetId);
+
+  Future<void> insertQuestion(String studySetId, Question question);
+  Future<void> updateQuestion(String studySetId, Question question);
+  Future<void> deleteQuestion(String questionId);
+}
+
+/// Hermetic in-memory repository for tests, seeded with the same content
+/// the SQLite database gets on first launch.
+class InMemoryLibraryRepository implements LibraryRepository {
+  InMemoryLibraryRepository({bool seed = true})
+    : folders = seed ? List.of(seedFolders) : [],
+      studySets = seed ? List.of(seedStudySets) : [];
+
+  final List<StudyFolder> folders;
+  final List<StudySet> studySets;
+
+  @override
+  Future<List<StudyFolder>> loadFolders() async => List.of(folders);
+
+  @override
+  Future<List<StudySet>> loadStudySets() async => List.of(studySets);
+
+  @override
+  Future<void> insertFolder(StudyFolder folder) async {
+    folders.add(folder);
+  }
+
+  @override
+  Future<void> updateFolder(StudyFolder folder) async {
+    final index = folders.indexWhere((f) => f.id == folder.id);
+    if (index >= 0) folders[index] = folder;
+  }
+
+  @override
+  Future<void> deleteFolder(String folderId) async {
+    folders.removeWhere((f) => f.id == folderId);
+    studySets.removeWhere((s) => s.folderId == folderId); // cascade
+  }
+
+  @override
+  Future<void> insertStudySet(StudySet studySet) async {
+    studySets.insert(0, studySet); // most-recent-first
+  }
+
+  @override
+  Future<void> updateStudySet(StudySet studySet) async {
+    final index = studySets.indexWhere((s) => s.id == studySet.id);
+    if (index >= 0) studySets[index] = studySet;
+  }
+
+  @override
+  Future<void> deleteStudySet(String studySetId) async {
+    studySets.removeWhere((s) => s.id == studySetId);
+  }
+
+  @override
+  Future<void> insertQuestion(String studySetId, Question question) async {
+    _replaceQuestions(studySetId, (questions) => [...questions, question]);
+  }
+
+  @override
+  Future<void> updateQuestion(String studySetId, Question question) async {
+    _replaceQuestions(studySetId, (questions) {
+      final index = questions.indexWhere((q) => q.id == question.id);
+      if (index < 0) return questions;
+      final updated = List.of(questions);
+      updated[index] = question;
+      return updated;
+    });
+  }
+
+  @override
+  Future<void> deleteQuestion(String questionId) async {
+    for (var i = 0; i < studySets.length; i++) {
+      final questions = studySets[i].questions;
+      if (questions.any((q) => q.id == questionId)) {
+        studySets[i] = studySets[i].copyWith(
+          questions: questions.where((q) => q.id != questionId).toList(),
+        );
+        return;
+      }
+    }
+  }
+
+  void _replaceQuestions(
+    String studySetId,
+    List<Question> Function(List<Question>) update,
+  ) {
+    final index = studySets.indexWhere((s) => s.id == studySetId);
+    if (index < 0) return;
+    studySets[index] = studySets[index].copyWith(
+      questions: update(studySets[index].questions),
+    );
+  }
+}

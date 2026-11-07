@@ -16,6 +16,24 @@ class Question {
     required this.correctIndex,
     required this.explanation,
   });
+
+  Question copyWith({
+    String? id,
+    String? category,
+    String? prompt,
+    List<String>? options,
+    int? correctIndex,
+    String? explanation,
+  }) {
+    return Question(
+      id: id ?? this.id,
+      category: category ?? this.category,
+      prompt: prompt ?? this.prompt,
+      options: options ?? this.options,
+      correctIndex: correctIndex ?? this.correctIndex,
+      explanation: explanation ?? this.explanation,
+    );
+  }
 }
 
 /// How a study set was created — drives the badge pill on the dashboard.
@@ -45,6 +63,24 @@ class StudySet {
     required this.questions,
     this.lastReviewed = 'Not reviewed yet',
   });
+
+  StudySet copyWith({
+    String? id,
+    String? title,
+    String? folderId,
+    StudySetSource? source,
+    List<Question>? questions,
+    String? lastReviewed,
+  }) {
+    return StudySet(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      folderId: folderId ?? this.folderId,
+      source: source ?? this.source,
+      questions: questions ?? this.questions,
+      lastReviewed: lastReviewed ?? this.lastReviewed,
+    );
+  }
 }
 
 class StudyFolder {
@@ -52,4 +88,8 @@ class StudyFolder {
   final String name;
 
   const StudyFolder({required this.id, required this.name});
+
+  StudyFolder copyWith({String? id, String? name}) {
+    return StudyFolder(id: id ?? this.id, name: name ?? this.name);
+  }
 }

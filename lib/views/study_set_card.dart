@@ -3,16 +3,23 @@ import 'package:flutter/material.dart';
 import '../models/questions.dart';
 import '../theme/mindscroll_theme.dart';
 
+/// Actions offered by the card's overflow menu (Sprint 2 edit/delete).
+enum StudySetAction { rename, editQuestions, delete }
+
 /// Study set tile shared by the dashboard and the folder detail screen.
 class StudySetCard extends StatelessWidget {
   const StudySetCard({
     super.key,
     required this.studySet,
     required this.onStart,
+    this.onAction,
   });
 
   final StudySet studySet;
   final VoidCallback onStart;
+
+  /// Overflow-menu callback; when null the menu button is hidden.
+  final ValueChanged<StudySetAction>? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -91,18 +98,47 @@ class StudySetCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          SizedBox(
-            width: 78,
-            height: 36,
-            // primary/onPrimary from the ColorScheme (onPrimary text).
-            child: FilledButton(
-              onPressed: onStart,
-              style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-              child: Text(
-                '▶ Start',
-                style: inter(fontSize: 12, fontWeight: FontWeight.w600),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 78,
+                height: 36,
+                // primary/onPrimary from the ColorScheme (onPrimary text).
+                child: FilledButton(
+                  onPressed: onStart,
+                  style: FilledButton.styleFrom(padding: EdgeInsets.zero),
+                  child: Text(
+                    '▶ Start',
+                    style: inter(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
-            ),
+              if (onAction != null)
+                PopupMenuButton<StudySetAction>(
+                  tooltip: 'Study set options',
+                  icon: Icon(
+                    Icons.more_vert,
+                    color: colors.onSurfaceVariant,
+                    size: 20,
+                  ),
+                  onSelected: onAction,
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: StudySetAction.rename,
+                      child: Text('Rename'),
+                    ),
+                    PopupMenuItem(
+                      value: StudySetAction.editQuestions,
+                      child: Text('Edit questions'),
+                    ),
+                    PopupMenuItem(
+                      value: StudySetAction.delete,
+                      child: Text('Delete'),
+                    ),
+                  ],
+                ),
+            ],
           ),
         ],
       ),

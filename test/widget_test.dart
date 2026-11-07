@@ -1,12 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mindscroll/controllers/quiz_controller.dart';
+import 'package:mindscroll/controllers/library_controller.dart';
+import 'package:mindscroll/data/library_repository.dart';
+import 'package:mindscroll/data/seed_content.dart';
 import 'package:mindscroll/main.dart';
 import 'package:mindscroll/views/reel_quiz_feed.dart';
 
+/// Hermetic app instance: LibraryController on the in-memory repository,
+/// seeded exactly like the production SQLite database.
+Future<MindScroll> seededApp() async {
+  final library = LibraryController(repository: InMemoryLibraryRepository());
+  await library.load();
+  return MindScroll(library: library);
+}
+
+/// The default 800x600 test surface cuts the first study-set card's menu
+/// button behind the bottom navigation bar; use a phone-sized viewport.
+void usePhoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3.0; // logical 360x800
+  addTearDown(tester.view.reset);
+}
+
 void main() {
-  testWidgets('Dashboard renders per Figma design', (WidgetTester tester) async {
-    await tester.pumpWidget(const MindScroll());
+  testWidgets('Dashboard renders per Figma design', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(await seededApp());
 
     expect(find.text('MindScroll'), findsOneWidget);
     expect(find.text('🔥 5 Day Streak'), findsOneWidget);
@@ -22,8 +42,10 @@ void main() {
 
   // Regression: dismissing a create sheet used to crash with
   // "'_dependents.isEmpty': is not true" (controller disposed too early).
-  testWidgets('Cancelling create sheets does not throw', (WidgetTester tester) async {
-    await tester.pumpWidget(const MindScroll());
+  testWidgets('Cancelling create sheets does not throw', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(await seededApp());
 
     await tester.tap(find.text('+ New Folder'));
     await tester.pumpAndSettle();
@@ -38,8 +60,10 @@ void main() {
     expect(find.text('Create Study Set'), findsNothing);
   });
 
-  testWidgets('Tapping a folder opens its detail screen', (WidgetTester tester) async {
-    await tester.pumpWidget(const MindScroll());
+  testWidgets('Tapping a folder opens its detail screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(await seededApp());
 
     await tester.tap(find.text('📁 COMP4521 Mobile Dev'));
     await tester.pumpAndSettle();
@@ -47,7 +71,7 @@ void main() {
     // Folder detail header + its sets are visible.
     expect(find.text('Folder'), findsOneWidget);
     expect(find.text('Study sets'), findsOneWidget);
-    expect(find.text('Questions'), findsOneWidget);
+    expect(find.text('Questions'), findsWidgets);
     expect(find.text('Lecture 4 - Cross-Platform'), findsOneWidget);
 
     // Back returns to the dashboard.
@@ -56,8 +80,10 @@ void main() {
     expect(find.text('My Study Folders'), findsOneWidget);
   });
 
-  testWidgets('Creating a folder adds it to the grid', (WidgetTester tester) async {
-    await tester.pumpWidget(const MindScroll());
+  testWidgets('Creating a folder adds it to the grid', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(await seededApp());
 
     await tester.tap(find.text('+ New Folder'));
     await tester.pumpAndSettle();
@@ -68,33 +94,166 @@ void main() {
     expect(find.text('📁 MATH1013 Calculus'), findsOneWidget);
   });
 
+  // ---- Sprint 2: edit / delete ----
+
+  testWidgets('Renaming a study set updates its tile', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rename Study Set'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'L3 - Dart (revamped)');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('L3 - Dart (revamped)'), findsOneWidget);
+    expect(find.text('Lecture 3 - Dart Basics'), findsNothing);
+  });
+
+  testWidgets('Deleting a study set removes it after confirmation', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    // Confirmation dialog mentions the cascade to questions.
+    expect(find.textContaining('permanently deleted'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lecture 3 - Dart Basics'), findsNothing);
+    expect(find.text('Lecture 4 - Cross-Platform'), findsOneWidget);
+  });
+
+  testWidgets('Deleting a folder cascades to its sets', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+
+    await tester.longPress(find.text('📁 COMP4521 Mobile Dev'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete folder'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('3 study sets inside it'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('📁 COMP4521 Mobile Dev'), findsNothing);
+    expect(find.text('Lecture 3 - Dart Basics'), findsNothing);
+    expect(find.text('Lecture 5 - Local DB'), findsNothing);
+    // The other folder and its sets are untouched.
+    expect(find.text('📁 ELEC3300 Systems'), findsOneWidget);
+    expect(find.text('Lecture 2 - Signal Sampling'), findsOneWidget);
+  });
+
+  testWidgets('Adding a question via the editor grows the set', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit questions'));
+    await tester.pumpAndSettle();
+
+    // Set editor lists the 3 seeded questions.
+    expect(find.text('3 Questions'), findsOneWidget);
+
+    await tester.tap(find.text('+ Add Question'));
+    await tester.pumpAndSettle();
+
+    // Fields in order: category, prompt, options A–D, explanation.
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(1), 'What is hot reload?');
+    await tester.enterText(fields.at(2), 'A full app restart');
+    await tester.enterText(
+      fields.at(3),
+      'Injecting updated code into a running VM',
+    );
+    await tester.enterText(fields.at(4), 'A build-time optimization');
+    await tester.enterText(fields.at(5), 'A widget inspection tool');
+    await tester.tap(find.text('B')); // correct answer = option B
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('4 Questions'), findsOneWidget);
+    expect(find.text('What is hot reload?'), findsOneWidget);
+  });
+
+  testWidgets('Deleting a question in the editor shrinks the set', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit questions'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Delete question').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 Questions'), findsOneWidget);
+    expect(
+      find.text(
+        'Which widget cannot change its configuration once it is built?',
+      ),
+      findsNothing,
+    );
+  });
+
   // Regression: AnimatedPositioned used to be wrapped in IgnorePointer,
-// violating Positioned-must-be-direct-Stack-child. That threw a
-// ParentDataWidget exception on every layout pass (grey screen in
-// profile/release builds, severe jank while swiping).
-testWidgets('Reel feed lays out without exceptions and answers correctly',
-    (WidgetTester tester) async {
-  await tester.pumpWidget(MaterialApp(
-    home: ReelQuizFeed(studySet: QuizController.mockStudySets[0]),
-  ));
-  await tester.pump();
+  // violating Positioned-must-be-direct-Stack-child. That threw a
+  // ParentDataWidget exception on every layout pass (grey screen in
+  // profile/release builds, severe jank while swiping).
+  testWidgets('Reel feed lays out without exceptions and answers correctly', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: ReelQuizFeed(studySet: seedStudySets[0])),
+    );
+    await tester.pump();
 
-  expect(tester.takeException(), isNull);
-  expect(find.text('Which widget cannot change its configuration once it is built?'),
-      findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text(
+        'Which widget cannot change its configuration once it is built?',
+      ),
+      findsOneWidget,
+    );
 
-  // Tap the correct option (StatelessWidget) — locks, reveals explanation.
-  await tester.tap(find.text('StatelessWidget'));
-  await tester.pump();
-  expect(tester.takeException(), isNull);
-  expect(find.text('Correct!'), findsOneWidget);
+    // Tap the correct option (StatelessWidget) — locks, reveals explanation.
+    await tester.tap(find.text('StatelessWidget'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Correct!'), findsOneWidget);
 
-  // Swipe to next card → state resets (explanation hidden again).
-  await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
-  await tester.pumpAndSettle();
-  expect(tester.takeException(), isNull);
-  expect(find.text('Correct!'), findsNothing);
-    expect(find.text('Which programming language is Flutter primarily written in?'),
-        findsOneWidget);
+    // Swipe to next card → state resets (explanation hidden again).
+    await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Correct!'), findsNothing);
+    expect(
+      find.text('Which programming language is Flutter primarily written in?'),
+      findsOneWidget,
+    );
   });
 }

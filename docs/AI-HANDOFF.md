@@ -44,48 +44,40 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-02 00:01 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `master` @ `b0dd9a1` — *Theme: centralized Midnight Violet
-  M3 theme, edge-to-edge insets*, committed 2026-11-01 22:44 HKT
-  (1 commit ahead of `origin/master`, not pushed)
-- **Working tree:** UNCOMMITTED changes — theme refactor completion + docs:
-  - Code: `lib/views/reel_quiz_feed.dart` (finished theme-role conversion:
-    option tiles, progress header, category chip, explanation card now read
-    `Theme.of(context).colorScheme`; removed last hardcoded `#121212`
-    scaffold bg), plus `dart format lib` whitespace normalization across all
-    of `lib/`.
-  - Docs: `README.md` + `docs/progress-log.md` reconciled with the Midnight
-    Violet theme (dropped stale `AppColors` / `#121212` / `#6200EE`
-    references, fixed test count 4/4 → 5/5); `?? docs/AI-HANDOFF.md`.
-- **Verification (last run 2026-11-02 00:01 HKT):**
+- **Last updated:** 2026-11-07 23:29 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `master` @ `4f6dfe7` — *Theme: finish reel feed
+  theme-role conversion, reconcile docs* (2 commits ahead of `origin/master`,
+  not pushed)
+- **Working tree:** clean at Sprint 2 baseline. Sprint 2 work in progress
+  (uncommitted): `sqflite` 2.4.5 + dev `sqflite_common_ffi` added to
+  `pubspec.yaml`.
+- **Verification (Sprint 2 baseline, 2026-11-07 23:29 HKT):**
   - `flutter analyze` — no issues
   - `flutter test` — 5/5 passing
-  - Debug build compiles; **not yet re-run on a device** since the theme
-    refactor
-- **Sprint status:** Sprint 1 (dashboard, reel feed, folder detail) complete;
-  Sprint 2 (edit/delete sets, SQLite offline storage) not started
+- **Sprint status:** Sprint 1 complete; **Sprint 2 (04–10 Nov) IN PROGRESS** —
+  tasks 2.1/2.2: edit/delete sets, folders and questions + SQLite offline
+  persistence. Agreed scope: full editing UI (question editor included);
+  folder delete **cascades** to its sets/questions (with confirmation).
 
 ## Current focus / open items
 
-- `b0dd9a1` refactored colors into `lib/theme/mindscroll_theme.dart` (Midnight
-  Violet M3 `ColorScheme`, component sub-themes, `MindScrollColors` extension
-  for the streak accent). Views now read `Theme.of(context)` roles.
-- Theme conversion is now **complete across all views** — the only remaining
-  `Color(0x…)` literals in `lib/views/` are the intentional pedagogical
-  answer-feedback constants in `reel_quiz_feed.dart` (`_correctBg #1B3E2B`,
-  `_correctBorder #4CAF50`, `_wrongBg #3E1B1B`, `_wrongBorder #EF5350`) plus
-  the matching green progress/category accents. Kept deliberately (universal
-  correct/incorrect semantics), documented in code.
-- Pending commit: the reel theme-conversion completion + `dart format`
-  normalization + the reconciled docs (`README.md`, `progress-log.md`,
-  `AI-HANDOFF.md`).
-- No known code-level blockers.
+- Sprint 2 architecture decisions (agreed with user):
+  - New `lib/data/` layer: SQLite schema (folders / study_sets / questions,
+    FK cascade) + repository; mock content becomes the first-launch DB seed.
+  - New `LibraryController` (ChangeNotifier) owns folders/sets; dashboard and
+    folder detail migrate off widget-state lists. Repository behind an
+    interface so widget tests use an in-memory implementation.
+  - Models stay immutable; add `copyWith` for edit flows.
+- On-device smoke test of the theme (from Sprint 1) still pending — fold into
+  Sprint 2 device verification.
 
 ## Next steps
 
-1. Commit (and push, if the user wants) the pending code + docs updates.
-2. Run the app on device once to sanity-check the theme on hardware.
-3. Begin Sprint 2: edit/delete study sets, SQLite persistence.
+1. Build `lib/data/` (schema + repository + seed).
+2. `LibraryController` + migrate dashboard/folder_detail.
+3. Edit/delete UI for sets and folders; question editor screen.
+4. Tests: edit/delete widget flows + SQLite round-trip via ffi.
+5. Re-verify, commit, update `progress-log.md` + AI-usage log.
 
 ## Environment notes
 
@@ -95,6 +87,16 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-07 23:29 HKT — Kimi Code CLI (Sprint 2 kickoff)
+
+- Read Snapshot + log, confirmed scope from `progress-log.md` / `README.md`
+  roadmap (04–10 Nov: tasks 2.1, 2.2 — offline storage & SQLite operational).
+- Baseline before coding: `flutter analyze` 0 issues, `flutter test` 5/5.
+- Agreed task list with user: full editing scope (sets, folders, questions),
+  folder delete cascades, SQLite via `sqflite` (added 2.4.5 + dev
+  `sqflite_common_ffi` for host-side persistence tests).
+- Updated Snapshot to "Sprint 2 in progress".
 
 ### 2026-11-02 00:01 HKT — Kimi Code CLI (theme conversion completed)
 

@@ -9,12 +9,22 @@ import '../theme/mindscroll_theme.dart';
 /// Owns its TextEditingController and disposes it in its own dispose(), so
 /// it can never be disposed while the sheet (or its exit animation) is
 /// still alive. Returns the entered title, or null if dismissed.
+///
+/// Pass [initialValue] to turn it into a rename sheet (field pre-filled,
+/// titles switch from "New/Create" to "Rename").
 class CreateSheet extends StatefulWidget {
-  const CreateSheet({super.key, required this.isFolder});
+  const CreateSheet({super.key, required this.isFolder, this.initialValue});
 
   final bool isFolder;
+  final String? initialValue;
 
-  static Future<String?> show(BuildContext context, {required bool isFolder}) {
+  bool get isRename => initialValue != null;
+
+  static Future<String?> show(
+    BuildContext context, {
+    required bool isFolder,
+    String? initialValue,
+  }) {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -31,7 +41,7 @@ class CreateSheet extends StatefulWidget {
             16;
         return Padding(
           padding: EdgeInsets.only(left: 16, right: 16, bottom: bottom),
-          child: CreateSheet(isFolder: isFolder),
+          child: CreateSheet(isFolder: isFolder, initialValue: initialValue),
         );
       },
     );
@@ -42,7 +52,9 @@ class CreateSheet extends StatefulWidget {
 }
 
 class _CreateSheetState extends State<CreateSheet> {
-  final _titleController = TextEditingController();
+  late final TextEditingController _titleController = TextEditingController(
+    text: widget.initialValue,
+  );
 
   @override
   void dispose() {
@@ -66,7 +78,11 @@ class _CreateSheetState extends State<CreateSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    widget.isFolder ? 'New Folder' : 'Create Study Set',
+                    widget.isRename
+                        ? (widget.isFolder
+                              ? 'Rename Folder'
+                              : 'Rename Study Set')
+                        : (widget.isFolder ? 'New Folder' : 'Create Study Set'),
                     style: inter(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -117,7 +133,7 @@ class _CreateSheetState extends State<CreateSheet> {
                     final title = _titleController.text.trim();
                     if (title.isNotEmpty) Navigator.pop(context, title);
                   },
-                  child: const Text('Create'),
+                  child: Text(widget.isRename ? 'Save' : 'Create'),
                 ),
               ],
             ),

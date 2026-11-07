@@ -39,6 +39,7 @@ dependencies:
   # Inter is bundled locally (fonts/) instead of google_fonts to avoid
   # runtime network fetches that caused UI jank.
   flutter_svg: ^2.0.17
+  sqflite: ^2.4.5
 
 dev_dependencies:
   flutter_test:
@@ -50,6 +51,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
