@@ -29,7 +29,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 32/32 passing), so any later failure is clearly
+   `flutter test` (currently 34/34 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -44,18 +44,18 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 02:54 HKT (UTC+8) by Kimi Code CLI
+- **Last updated:** 2026-11-08 03:13 HKT (UTC+8) by Kimi Code CLI
 - **Branch / HEAD:** `feature/note-authoring` — note-authoring Tasks 1–4
-  complete; documentation committed locally, not pushed.
+  complete; editor fixes and documentation committed locally, not pushed.
 - **Working tree:** seven pre-existing generated platform registrant files
   remain modified; no temporary verification artifacts remain.
-- **Verification (2026-11-08 02:40–02:54 HKT):**
-  - Dart format check — 20 files, 0 changes after one test-only format wrap.
-  - `flutter analyze` — no issues; `flutter test` — **32/32 passing**.
-  - Android 15 (2201122G) profile APK build/install succeeded. Real v3→v4
-    upgrade preserved the existing note (matching legacy-field SHA-256);
-    folder + bold/heading Delta survived save-twice/reopen without duplicates.
-    The Task 4 verification note was deleted; the older device note remains.
+- **Verification (2026-11-08 03:13 HKT):**
+  - Dart format check — 20 files, 0 changes.
+  - `flutter analyze` — no issues; `flutter test` — **34/34 passing**.
+  - Android 15 (2201122G) fixed profile APK build/install succeeded. Continuous
+    soft-keyboard typing kept Quill focus; the toolbar stayed above the IME;
+    bold formatting survived save/reopen. The verification note was deleted;
+    the final database contains only the older device note.
 - **Sprint status:** Sprint 1 + 2 complete. Sprint 3 PARTIAL — rich notes done;
   PDF extraction + AI generation **deferred by user decision** (not
   cancelled). Sprint 4 (streaks, 18–27 Nov) not started.
@@ -65,21 +65,18 @@ the other assistant has edited it.
 - Notes use nullable folder assignment (**No folder** default), Quill Delta
   JSON plus plain-text body, SQLite **schema v4**, and save-in-place updates.
   Folder deletion preserves notes and nulls their folder IDs.
-- **Editor concern:** during ADB verification, body text injection lost focus
-  after its first character and the IME obscured the toolbar. Reproduce
-  manually and fix in a follow-up if confirmed; no UI fix belongs to Task 4.
+- `NoteEditorScreen` owns stable Quill focus/scroll instances and pads its
+  toolbar by the bottom view inset; both behaviors have regression coverage.
 - `StudySet.lastReviewed` is still a display string; a future timestamp
   migration must use schema v5. Attempt history remains deferred to Sprint 4.
 - Dashboard bottom-nav index 2 (Import PDF) is still a placeholder snackbar.
 
 ## Next steps
 
-1. Reproduce and resolve the Quill focus/IME concern before calling the editor
-   fully device-verified for normal typing.
-2. Remaining Sprint 3 scope when the user wants it: PDF text extraction +
+1. Remaining Sprint 3 scope when the user wants it: PDF text extraction +
    DeepSeek-compatible AI question generation (emit MCQ and T/F; review
    generated questions via the existing set editor before saving).
-3. Push `feature/note-authoring` only if the user wants.
+2. Push `feature/note-authoring` only if the user wants.
 
 ## Environment notes
 
@@ -90,6 +87,21 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 03:13 HKT — Kimi Code CLI (editor focus/IME fixes)
+
+- Confirmed both reported behaviors on device with injected text and real
+  soft-keyboard taps. Root causes were per-update Quill focus-node replacement
+  and missing bottom view-inset padding for the toolbar.
+- Added two regression tests, watched them fail before the fix, then scoped the
+  production change to `NoteEditorScreen`: state-owned/disposed Quill focus and
+  scroll instances plus IME-aware toolbar padding.
+- Ran the final format check, `flutter analyze` and `flutter test`: clean;
+  **34/34 tests**. Built/installed the fixed arm64 profile APK (40.5 MB).
+- Device-verified continuous soft-keyboard input, Bold above the open IME,
+  focus retention, save/reopen with bold Delta formatting, and no filtered
+  Flutter/AndroidRuntime errors. Deleted only `FocusFixed`; the original note
+  remains. No push.
 
 ### 2026-11-08 02:54 HKT — Kimi Code CLI (rich notes verification)
 

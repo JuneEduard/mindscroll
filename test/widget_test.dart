@@ -627,6 +627,63 @@ void main() {
     );
   });
 
+  testWidgets('Note editor preserves Quill focus across text updates', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ New Note'));
+    await tester.pumpAndSettle();
+
+    final initialEditor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    initialEditor.focusNode.requestFocus();
+    await tester.pump();
+    expect(initialEditor.focusNode.hasFocus, isTrue);
+
+    initialEditor.controller.replaceText(
+      0,
+      0,
+      'a',
+      const TextSelection.collapsed(offset: 1),
+    );
+    await tester.pump();
+    final updatedEditor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    expect(updatedEditor.focusNode, same(initialEditor.focusNode));
+    expect(updatedEditor.focusNode.hasFocus, isTrue);
+
+    updatedEditor.controller.replaceText(
+      1,
+      0,
+      'b',
+      const TextSelection.collapsed(offset: 2),
+    );
+    await tester.pump();
+    expect(updatedEditor.controller.document.toPlainText(), 'ab\n');
+    expect(updatedEditor.focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('Note editor keeps the toolbar above the IME inset', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    await tester.pumpWidget(await seededApp());
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ New Note'));
+    await tester.pumpAndSettle();
+
+    const keyboardHeight = 300.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getBottomRight(find.byTooltip('Bold')).dy,
+      lessThanOrEqualTo(800 - keyboardHeight),
+    );
+  });
+
   testWidgets('Saved notes can be deleted from the editor', (
     WidgetTester tester,
   ) async {

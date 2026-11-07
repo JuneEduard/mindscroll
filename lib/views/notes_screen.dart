@@ -313,6 +313,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     document: _loadDocument(widget.existing),
     selection: const TextSelection.collapsed(offset: 0),
   );
+  late final FocusNode _quillFocusNode = FocusNode();
+  late final ScrollController _quillScrollController = ScrollController();
   late String _folderValue = widget.existing?.folderId ?? _noFolder;
   late String? _savedNoteId = widget.existing?.id;
   late DateTime? _savedAt = widget.existing?.updatedAt;
@@ -376,6 +378,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   void dispose() {
     _titleController.dispose();
     _quillController.dispose();
+    _quillFocusNode.dispose();
+    _quillScrollController.dispose();
     super.dispose();
   }
 
@@ -621,6 +625,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
               Expanded(
                 child: QuillEditor.basic(
                   controller: _quillController,
+                  focusNode: _quillFocusNode,
+                  scrollController: _quillScrollController,
                   config: QuillEditorConfig(
                     placeholder: 'Start writing…',
                     expands: true,
@@ -636,7 +642,12 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.fromLTRB(
+            12,
+            12,
+            12,
+            12 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: Container(
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 8),

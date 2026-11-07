@@ -23,12 +23,12 @@
   migration retains existing note fields.
 - **Host checks:**
   - `/c/Projects/flutter_sdk/flutter/bin/dart format --output=none --set-exit-if-changed lib test`
-    — **20 files, 0 changes** after a formatting-only wrap in
-    `test/note_controller_test.dart`.
+    — **20 files, 0 changes**.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` — **No issues found!**
-  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **32/32 passing**.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **34/34 passing**.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
-    — succeeded (`app-profile.apk`, 30.1 MB).
+    — succeeded for the original verification (`app-profile.apk`, 30.1 MB) and
+    again after the editor fixes (40.5 MB).
 - **Android 15 device evidence (2201122G):** installed with
   `adb -s 'adb-9eb0028f-52LqU1 (2)._adb-tls-connect._tcp' install -r build/app/outputs/flutter-apk/app-profile.apk`.
   The pre-launch database was v3 with one existing note and two folders;
@@ -40,12 +40,19 @@
   Deleted only this verification note; final database contained the original
   note with the same legacy-field hash. Filtered Flutter/AndroidRuntime error
   logs were empty.
-- **Follow-up concern:** ADB text injection into the Quill body lost focus
-  after the first character, sending later characters to the title, and the
-  IME obscured the toolbar. Verification used focus navigation, one-character
-  body entry, text selection and hiding the IME before toolbar actions. This
-  needs manual reproduction and a product fix if confirmed; it was not changed
-  in this documentation task.
+- **Focus/IME follow-up resolved:** both behaviors were real defects. In
+  `flutter_quill` 11.6.0, `QuillEditor.basic` creates a new `FocusNode` and
+  `ScrollController` when none are supplied. Each document update called
+  `setState`, replacing the focused node on every character and returning input
+  to the title. The toolbar’s `Scaffold.bottomNavigationBar` also had no
+  view-inset padding, leaving it behind the IME. Regression tests failed before
+  the fix on changed focus-node identity and toolbar bottom `776.0` versus the
+  required maximum `500.0`, then passed after `NoteEditorScreen` owned and
+  disposed stable node/controller instances and added bottom view-inset
+  padding. On the fixed profile build, consecutive soft-keyboard taps and text
+  injection retained body focus, the Bold button remained above the IME, and
+  `abc continuous bold` saved and reopened with `bold` still formatted. Only
+  this verification note was deleted; the original device note remains.
 
 ## Sprint 3 (11 Nov – 17 Nov) — Notes; PDF/AI deferred
 
@@ -293,6 +300,9 @@
   `LibraryController` CRUD, the Notes bottom-nav tab (list, relative edited
   labels, overflow edit/delete) and the note editor form.
 - Tests: 20 → 23 (notes tab flow, notes round-trip, v2→v3 migration).
+- Diagnosed and fixed Quill focus-node replacement and IME toolbar obstruction;
+  added regression tests (32 → 34) and verified continuous soft-keyboard input,
+  toolbar formatting, save/reopen and cleanup on the Android profile build.
 - Scope note: PDF extraction and AI question generation deferred by user
   decision; notes kept standalone and plain text, folder linking planned
   for later.

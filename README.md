@@ -151,17 +151,17 @@ flutter run --profile
 
 ```bash
 flutter analyze   # static analysis (0 issues expected)
-flutter test      # 32 tests: existing dashboard/folder/set/question/reel flows,
+flutter test      # 34 tests: existing dashboard/folder/set/question/reel flows,
                   # note create/edit/delete, rich formatting and toolbar state,
-                  # stable repeated/concurrent saves, controller folder behavior,
-                  # SQLite round-trips and v1→v4 migrations (sqflite_common_ffi
-                  # on the host)
+                  # stable Quill focus, toolbar IME avoidance, stable saves,
+                  # controller folder behavior, SQLite round-trips and v1→v4
+                  # migrations (sqflite_common_ffi on the host)
 ```
 
 The Android profile flow was also checked on device for v3→v4 preservation,
 optional folder assignment, formatting, save-in-place and reopen persistence.
-An ADB-driven Quill focus/IME concern remains documented in
-`docs/progress-log.md` for manual follow-up.
+Continuous soft-keyboard input retains Quill focus, the toolbar remains usable
+above the IME, and applied formatting survives save and reopen.
 
 ## Roadmap (proposal schedule)
 
