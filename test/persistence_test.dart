@@ -323,4 +323,81 @@ void main() {
     expect((await repo.loadNotes()).single.title, 'Post-migration note');
     await repo.close();
   });
+
+  test(
+    'rich note and folder survive restart; folder delete sets null',
+    () async {
+      final repo = SqliteLibraryRepository(databaseName: dbPath);
+      final now = DateTime(2026, 11, 8, 12);
+      const delta =
+          '[{"insert":"Bold","attributes":{"bold":true}},'
+          '{"insert":" text\\n"}]';
+      await repo.insertNote(
+        Note(
+          id: 'rich-note',
+          title: 'Rich',
+          body: 'Bold text',
+          folderId: 'comp4521',
+          contentJson: delta,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await repo.close();
+
+      final reopened = SqliteLibraryRepository(databaseName: dbPath);
+      var note = (await reopened.loadNotes()).single;
+      expect(note.folderId, 'comp4521');
+      expect(note.contentJson, delta);
+      expect(note.body, 'Bold text');
+
+      await reopened.deleteFolder('comp4521');
+      note = (await reopened.loadNotes()).single;
+      expect(note.folderId, isNull);
+      expect(note.contentJson, delta);
+      await reopened.close();
+    },
+  );
+
+  test('v3 notes migrate to v4 without losing plain-text content', () async {
+    final v3 = await databaseFactory.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: 3,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL)',
+          );
+          await db.execute('''
+            CREATE TABLE notes (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              body TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await db.insert('folders', {'id': 'legacy-folder', 'name': 'Legacy'});
+          await db.insert('notes', {
+            'id': 'legacy-note',
+            'title': 'Legacy note',
+            'body': 'Preserve this text',
+            'created_at': 1000,
+            'updated_at': 2000,
+          });
+        },
+      ),
+    );
+    await v3.close();
+
+    final repo = SqliteLibraryRepository(databaseName: dbPath);
+    final note = (await repo.loadNotes()).single;
+    expect(note.title, 'Legacy note');
+    expect(note.body, 'Preserve this text');
+    expect(note.folderId, isNull);
+    expect(note.contentJson, isNull);
+    expect(note.createdAt.millisecondsSinceEpoch, 1000);
+    expect(note.updatedAt.millisecondsSinceEpoch, 2000);
+    await repo.close();
+  });
 }

@@ -9,11 +9,12 @@ import 'seed_content.dart';
 
 /// SQLite-backed [LibraryRepository] (offline-first local storage).
 ///
-/// Schema v3: folders → study_sets → questions, with ON DELETE CASCADE so
+/// Schema v4: folders → study_sets → questions, with ON DELETE CASCADE so
 /// deleting a folder removes its sets and their questions, plus standalone
-/// `notes`. Question options are stored as a JSON array string; `type`
-/// distinguishes MCQ from True/False (added in v2, existing rows migrate to
-/// 'mcq'; notes table added in v3).
+/// `notes` with nullable `folder_id` (ON DELETE SET NULL) and `content_json`
+/// rich-content columns. Question options are stored as a JSON array string;
+/// `type` distinguishes MCQ from True/False (added in v2, existing rows migrate
+/// to 'mcq'; notes table added in v3).
 ///
 /// [databaseName] defaults to the app database; pass `':memory:'` or a full
 /// path in tests (with `sqflite_common_ffi` as the database factory).
@@ -40,7 +41,7 @@ class SqliteLibraryRepository implements LibraryRepository {
 
     return _db = await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -52,6 +53,14 @@ class SqliteLibraryRepository implements LibraryRepository {
         if (oldVersion < 3) {
           // v3: standalone notes.
           await db.execute(_notesTableSql);
+        } else if (oldVersion < 4) {
+          await db.execute(
+            'ALTER TABLE notes ADD COLUMN folder_id TEXT NULL '
+            'REFERENCES folders(id) ON DELETE SET NULL',
+          );
+          await db.execute(
+            'ALTER TABLE notes ADD COLUMN content_json TEXT NULL',
+          );
         }
       },
       onCreate: (db, version) async {
@@ -95,6 +104,8 @@ class SqliteLibraryRepository implements LibraryRepository {
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       body TEXT NOT NULL,
+      folder_id TEXT NULL REFERENCES folders(id) ON DELETE SET NULL,
+      content_json TEXT NULL,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     )
@@ -325,6 +336,8 @@ class SqliteLibraryRepository implements LibraryRepository {
       {
         'title': note.title,
         'body': note.body,
+        'folder_id': note.folderId,
+        'content_json': note.contentJson,
         'updated_at': note.updatedAt.millisecondsSinceEpoch,
       },
       where: 'id = ?',
@@ -342,6 +355,8 @@ class SqliteLibraryRepository implements LibraryRepository {
     'id': note.id,
     'title': note.title,
     'body': note.body,
+    'folder_id': note.folderId,
+    'content_json': note.contentJson,
     'created_at': note.createdAt.millisecondsSinceEpoch,
     'updated_at': note.updatedAt.millisecondsSinceEpoch,
   };
@@ -350,6 +365,8 @@ class SqliteLibraryRepository implements LibraryRepository {
     id: row['id'] as String,
     title: row['title'] as String,
     body: row['body'] as String,
+    folderId: row['folder_id'] as String?,
+    contentJson: row['content_json'] as String?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
   );
