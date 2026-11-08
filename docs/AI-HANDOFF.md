@@ -44,12 +44,11 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 10:39 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `feature/note-authoring` — note-authoring Tasks 1–4
-  complete; post-merge metadata fix committed locally, not pushed.
-- **Working tree:** two generated plugin header files have no textual diff and
-  remain unstaged; no temporary verification artifacts remain.
-- **Verification (2026-11-08 10:39 HKT):**
+- **Last updated:** 2026-11-08 10:44 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `master` — note-authoring redesign merged locally through
+  `c6ceb92`, plus handoff docs; feature worktree/branch removed, not pushed.
+- **Working tree:** clean; no temporary verification artifacts remain.
+- **Verification (2026-11-08 10:44 HKT, merged master):**
   - Dart format check — 20 files, 0 changes.
   - `flutter analyze` — no issues; `flutter test` — **36/36 passing**.
   - A deterministic same-day 10:42 fixture reproduced the 11px metadata
@@ -81,7 +80,7 @@ the other assistant has edited it.
 1. Remaining Sprint 3 scope when the user wants it: PDF text extraction +
    DeepSeek-compatible AI question generation (emit MCQ and T/F; review
    generated questions via the existing set editor before saving).
-2. Push `feature/note-authoring` only if the user wants.
+2. Push `master` only if the user wants.
 
 ## Environment notes
 
@@ -92,6 +91,14 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 10:44 HKT — Kimi Code CLI (note authoring merged)
+
+- Merged `feature/note-authoring` into local `master` as a fast-forward through
+  `c6ceb92`; reran `flutter analyze` (clean) and `flutter test` (**36/36**) on
+  the merged checkout.
+- Removed the feature branch and temporary worktree after verification. Working
+  tree clean. No push.
 
 ### 2026-11-08 10:39 HKT — Kimi Code CLI (metadata overflow)
 
