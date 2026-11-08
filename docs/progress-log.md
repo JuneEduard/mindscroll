@@ -7,6 +7,23 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Launch migration recovery (08 Nov)
+
+- **Root cause:** a device database marked as schema v3 already contained the
+  v4 `folder_id` and `content_json` note columns. The unconditional v3→v4
+  migration threw `DatabaseException(duplicate column name: folder_id)` while
+  `LibraryController.load()` ran before `runApp()`, leaving a white screen.
+- **Fix:** the v4 upgrade now reads `PRAGMA table_info(notes)` and adds each
+  column only when missing. No other screen or schema behavior changed.
+- **Regression coverage:** a hand-built v3 database with both v4 columns and an
+  existing note reproduced the exception before the fix and opens without data
+  loss after it. Final Dart format check: 20 files, 0 changes; `flutter
+  analyze`: no issues; `flutter test`: **37/37 passing**.
+- **Android 15 device verification:** the 35.8 MB arm64 profile APK installed
+  successfully and relaunched to the dashboard with no Flutter/AndroidRuntime
+  exception. The database advanced to v4 and the existing note retained its
+  title and body.
+
 ## Note-authoring redesign and verification (08 Nov)
 
 - **Editor redesign:** `NoteEditorScreen` now follows the archived Figma

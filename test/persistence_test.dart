@@ -408,4 +408,50 @@ void main() {
     );
     await migrated.close();
   });
+
+  test(
+    'v3 database with existing v4 note columns opens without data loss',
+    () async {
+      final partiallyMigrated = await databaseFactory.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 3,
+          onCreate: (db, _) async {
+            await db.execute(
+              'CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL)',
+            );
+            await db.execute('''
+            CREATE TABLE notes (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              body TEXT NOT NULL,
+              folder_id TEXT NULL REFERENCES folders(id) ON DELETE SET NULL,
+              content_json TEXT NULL,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+            await db.insert('notes', {
+              'id': 'partial-note',
+              'title': 'Partial migration',
+              'body': 'Keep this note',
+              'folder_id': null,
+              'content_json': null,
+              'created_at': 1000,
+              'updated_at': 2000,
+            });
+          },
+        ),
+      );
+      await partiallyMigrated.close();
+
+      final repo = SqliteLibraryRepository(databaseName: dbPath);
+      final note = (await repo.loadNotes()).single;
+      expect(note.id, 'partial-note');
+      expect(note.body, 'Keep this note');
+      expect(note.createdAt.millisecondsSinceEpoch, 1000);
+      expect(note.updatedAt.millisecondsSinceEpoch, 2000);
+      await repo.close();
+    },
+  );
 }

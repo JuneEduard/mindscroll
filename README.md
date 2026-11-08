@@ -151,11 +151,12 @@ flutter run --profile
 
 ```bash
 flutter analyze   # static analysis (0 issues expected)
-flutter test      # 36 tests: existing dashboard/folder/set/question/reel flows,
+flutter test      # 37 tests: existing dashboard/folder/set/question/reel flows,
                   # note create/edit/delete, rich formatting and toolbar state,
                   # stable Quill focus, toolbar IME avoidance, stable saves,
                   # controller folder behavior, SQLite round-trips and v1→v4
-                  # migrations (sqflite_common_ffi on the host)
+                  # migrations, including partially applied v4 recovery
+                  # (sqflite_common_ffi on the host)
 ```
 
 The Android profile flow was also checked on device for v3→v4 preservation,

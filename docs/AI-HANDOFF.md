@@ -29,7 +29,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 36/36 passing), so any later failure is clearly
+   `flutter test` (currently 37/37 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -44,21 +44,19 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 10:44 HKT (UTC+8) by Kimi Code CLI
+- **Last updated:** 2026-11-08 11:01 HKT (UTC+8) by Kimi Code CLI
 - **Branch / HEAD:** `master` — note-authoring redesign merged locally through
-  `c6ceb92`, plus handoff docs; feature worktree/branch removed, not pushed.
+  `c6ceb92`; partially applied v4 migration recovery committed locally, not pushed.
 - **Working tree:** clean; no temporary verification artifacts remain.
-- **Verification (2026-11-08 10:44 HKT, merged master):**
+- **Verification (2026-11-08 11:01 HKT, merged master):**
   - Dart format check — 20 files, 0 changes.
-  - `flutter analyze` — no issues; `flutter test` — **36/36 passing**.
-  - A deterministic same-day 10:42 fixture reproduced the 11px metadata
-    overflow before the fix and passes with the responsive `Wrap`.
-  - Legacy null-Delta notes retain their exact body and save valid Delta JSON;
-    v3→v4 migration coverage asserts both new note columns.
-  - Android 15 (2201122G) fixed profile APK build/install succeeded. Continuous
-    soft-keyboard typing kept Quill focus; the toolbar stayed above the IME;
-    bold formatting survived save/reopen. The verification note was deleted;
-    the final database contains only the older device note.
+  - `flutter analyze` — no issues; `flutter test` — **37/37 passing**.
+  - A real v3 database already containing both v4 note columns reproduced the
+    duplicate-column launch exception before the fix and preserves its note
+    after the conditional migration.
+  - Android 15 (2201122G) 35.8 MB profile APK build/install succeeded. The app
+    relaunched to the dashboard with no Flutter/AndroidRuntime exception; the
+    database advanced to v4 and the existing note title/body remained intact.
 - **Sprint status:** Sprint 1 + 2 complete. Sprint 3 PARTIAL — rich notes done;
   PDF extraction + AI generation **deferred by user decision** (not
   cancelled). Sprint 4 (streaks, 18–27 Nov) not started.
@@ -67,7 +65,8 @@ the other assistant has edited it.
 
 - Notes use nullable folder assignment (**No folder** default), Quill Delta
   JSON plus plain-text body, SQLite **schema v4**, and save-in-place updates.
-  Folder deletion preserves notes and nulls their folder IDs.
+  Folder deletion preserves notes and nulls their folder IDs. The v4 upgrade
+  tolerates either note column already existing in a v3-marked database.
 - `NoteEditorScreen` owns stable Quill focus/scroll instances, pads its toolbar
   by the bottom view inset, and wraps metadata when a two-digit hour needs more
   width; these behaviors have regression coverage.
@@ -86,11 +85,22 @@ the other assistant has edited it.
 
 - Flutter SDK: `C:\Projects\flutter_sdk\flutter` (Windows, Git Bash shell)
 - Target device: Android 15, wireless adb
-  (`adb-9eb0028f-52LqU1 (2)._adb-tls-connect._tcp`).
+  (`adb-9eb0028f-52LqU1 (3)._adb-tls-connect._tcp`).
 - Standard checks: `flutter analyze`, `flutter test`; use `flutter run --profile`
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 11:01 HKT — Kimi Code CLI (launch migration recovery)
+
+- Diagnosed the white screen as a v3-marked device database that already had
+  both v4 note columns; unconditional `folder_id` addition aborted startup.
+- Made both v4 column additions conditional on `PRAGMA table_info(notes)` and
+  added a real partially migrated database regression test (red before, green
+  after). Final format/analyze checks clean; **37/37 tests** pass.
+- Built and installed the arm64 profile APK on Android 15. Dashboard rendered,
+  the existing note survived, the database reached v4, and filtered error logs
+  were empty. No push.
 
 ### 2026-11-08 10:44 HKT — Kimi Code CLI (note authoring merged)
 

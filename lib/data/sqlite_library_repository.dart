@@ -54,13 +54,21 @@ class SqliteLibraryRepository implements LibraryRepository {
           // v3: standalone notes.
           await db.execute(_notesTableSql);
         } else if (oldVersion < 4) {
-          await db.execute(
-            'ALTER TABLE notes ADD COLUMN folder_id TEXT NULL '
-            'REFERENCES folders(id) ON DELETE SET NULL',
-          );
-          await db.execute(
-            'ALTER TABLE notes ADD COLUMN content_json TEXT NULL',
-          );
+          final columns = await db.rawQuery('PRAGMA table_info(notes)');
+          final names = columns
+              .map((column) => column['name'] as String)
+              .toSet();
+          if (!names.contains('folder_id')) {
+            await db.execute(
+              'ALTER TABLE notes ADD COLUMN folder_id TEXT NULL '
+              'REFERENCES folders(id) ON DELETE SET NULL',
+            );
+          }
+          if (!names.contains('content_json')) {
+            await db.execute(
+              'ALTER TABLE notes ADD COLUMN content_json TEXT NULL',
+            );
+          }
         }
       },
       onCreate: (db, version) async {
