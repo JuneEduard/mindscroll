@@ -593,7 +593,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
                 children: [
                   Text(
                     _metadataDate(context),

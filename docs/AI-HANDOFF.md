@@ -29,7 +29,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 35/35 passing), so any later failure is clearly
+   `flutter test` (currently 36/36 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -44,14 +44,16 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 03:25 HKT (UTC+8) by Kimi Code CLI
+- **Last updated:** 2026-11-08 10:39 HKT (UTC+8) by Kimi Code CLI
 - **Branch / HEAD:** `feature/note-authoring` — note-authoring Tasks 1–4
-  complete; final-review fixes committed locally, not pushed.
+  complete; post-merge metadata fix committed locally, not pushed.
 - **Working tree:** two generated plugin header files have no textual diff and
   remain unstaged; no temporary verification artifacts remain.
-- **Verification (2026-11-08 03:25 HKT):**
+- **Verification (2026-11-08 10:39 HKT):**
   - Dart format check — 20 files, 0 changes.
-  - `flutter analyze` — no issues; `flutter test` — **35/35 passing**.
+  - `flutter analyze` — no issues; `flutter test` — **36/36 passing**.
+  - A deterministic same-day 10:42 fixture reproduced the 11px metadata
+    overflow before the fix and passes with the responsive `Wrap`.
   - Legacy null-Delta notes retain their exact body and save valid Delta JSON;
     v3→v4 migration coverage asserts both new note columns.
   - Android 15 (2201122G) fixed profile APK build/install succeeded. Continuous
@@ -67,8 +69,9 @@ the other assistant has edited it.
 - Notes use nullable folder assignment (**No folder** default), Quill Delta
   JSON plus plain-text body, SQLite **schema v4**, and save-in-place updates.
   Folder deletion preserves notes and nulls their folder IDs.
-- `NoteEditorScreen` owns stable Quill focus/scroll instances and pads its
-  toolbar by the bottom view inset; both behaviors have regression coverage.
+- `NoteEditorScreen` owns stable Quill focus/scroll instances, pads its toolbar
+  by the bottom view inset, and wraps metadata when a two-digit hour needs more
+  width; these behaviors have regression coverage.
 - `StudySet.lastReviewed` is still a display string; a future timestamp
   migration must use schema v5. Attempt history remains deferred to Sprint 4.
 - Dashboard bottom-nav index 2 (Import PDF) is still a placeholder snackbar.
@@ -89,6 +92,15 @@ the other assistant has edited it.
   for performance work (debug/JIT is not representative).
 
 ## Handoff log (newest first)
+
+### 2026-11-08 10:39 HKT — Kimi Code CLI (metadata overflow)
+
+- Added a deterministic same-day 10:42 existing-note widget test; it failed on
+  the original metadata `Row` with an 11px RenderFlex overflow.
+- Replaced only that `Row` with `Wrap`, preserving the existing timestamp,
+  bullet, word-count widgets and normal horizontal appearance.
+- Final format check: 20 files, 0 changes; `flutter analyze`: no issues;
+  `flutter test`: **36/36**. No push.
 
 ### 2026-11-08 03:25 HKT — Kimi Code CLI (final review)
 

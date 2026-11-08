@@ -520,6 +520,34 @@ void main() {
     expect(Document.fromJson(delta).toPlainText(), '$body\n');
   });
 
+  testWidgets('Note editor renders two-digit-hour metadata without overflow', (
+    WidgetTester tester,
+  ) async {
+    usePhoneViewport(tester);
+    final repository = InMemoryLibraryRepository();
+    final now = DateTime.now();
+    final timestamp = DateTime(now.year, now.month, now.day, 10, 42);
+    await repository.insertNote(
+      Note(
+        id: 'metadata-note',
+        title: 'Metadata note',
+        body: 'Metadata test',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      ),
+    );
+    final library = LibraryController(repository: repository);
+    await library.load();
+
+    await tester.pumpWidget(MindScroll(library: library));
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Metadata note'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Note editor assigns folders, formats text and re-saves one note',
     (WidgetTester tester) async {

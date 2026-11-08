@@ -25,7 +25,7 @@
   - `/c/Projects/flutter_sdk/flutter/bin/dart format --output=none --set-exit-if-changed lib test`
     — **20 files, 0 changes**.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` — **No issues found!**
-  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **35/35 passing**.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **36/36 passing**.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
     — succeeded for the original verification (`app-profile.apk`, 30.1 MB) and
     again after the editor fixes (40.5 MB).
@@ -306,6 +306,9 @@
 - Final review: committed required generated plugin registrations, added legacy
   null-Delta save coverage and v3→v4 schema assertions (34 → 35 tests), and
   clarified that the standalone plain-text implementation was superseded.
+- Post-merge fix: added a deterministic same-day 10:42 regression test and
+  changed only the note metadata `Row` to `Wrap` after reproducing its 11px
+  two-digit-hour overflow; final suite is 35 → 36 tests.
 - Initial scope note (superseded): PDF extraction and AI question generation
   remain deferred by user decision; notes were initially standalone plain text,
   while the later redesign added optional folders and Quill rich text.
