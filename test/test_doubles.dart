@@ -1,0 +1,31 @@
+import 'package:mindscroll/models/ai_settings.dart';
+import 'package:mindscroll/models/question_draft.dart';
+import 'package:mindscroll/services/pdf_picker.dart';
+import 'package:mindscroll/services/pdf_text_service.dart';
+import 'package:mindscroll/services/question_generator.dart';
+
+class FakePdfPicker implements PdfPicker {
+  const FakePdfPicker();
+
+  @override
+  Future<PickedPdf?> pickPdf() async => null;
+}
+
+class FakePdfTextService implements PdfTextService {
+  const FakePdfTextService();
+
+  @override
+  Future<PreparedPdfText> extract(String path) async =>
+      const PreparedPdfText('Extracted PDF text', false);
+}
+
+class FakeQuestionGenerator implements QuestionGenerator {
+  const FakeQuestionGenerator();
+
+  @override
+  Future<List<QuestionDraft>> generate({
+    required AiSettings settings,
+    required String text,
+    required int count,
+  }) async => const [];
+}

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindscroll/controllers/library_controller.dart';
+import 'package:mindscroll/data/ai_settings_store.dart';
 import 'package:mindscroll/data/library_repository.dart';
 import 'package:mindscroll/data/seed_content.dart';
 import 'package:mindscroll/main.dart';
@@ -12,12 +13,22 @@ import 'package:mindscroll/models/note.dart';
 import 'package:mindscroll/models/questions.dart';
 import 'package:mindscroll/views/reel_quiz_feed.dart';
 
+import 'test_doubles.dart';
+
+MindScroll hermeticApp(LibraryController library) => MindScroll(
+  library: library,
+  settingsStore: InMemoryAiSettingsStore(),
+  pdfPicker: const FakePdfPicker(),
+  pdfTextService: const FakePdfTextService(),
+  questionGenerator: const FakeQuestionGenerator(),
+);
+
 /// Hermetic app instance: LibraryController on the in-memory repository,
 /// seeded exactly like the production SQLite database.
 Future<MindScroll> seededApp() async {
   final library = LibraryController(repository: InMemoryLibraryRepository());
   await library.load();
-  return MindScroll(library: library);
+  return hermeticApp(library);
 }
 
 class DelayedNoteRepository extends InMemoryLibraryRepository {
@@ -58,6 +69,16 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Notes'), findsOneWidget);
     expect(find.text('Import PDF'), findsOneWidget);
+  });
+
+  testWidgets('Settings gear opens AI settings', (tester) async {
+    await tester.pumpWidget(await seededApp());
+
+    await tester.tap(find.byTooltip('Open settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AI Settings'), findsOneWidget);
+    expect(find.text('Save settings'), findsOneWidget);
   });
 
   // Regression: dismissing a create sheet used to crash with
@@ -505,7 +526,7 @@ void main() {
     await library.load();
     expect(library.notes.single.contentJson, isNull);
 
-    await tester.pumpWidget(MindScroll(library: library));
+    await tester.pumpWidget(hermeticApp(library));
     await tester.tap(find.text('Notes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Legacy note'));
@@ -539,7 +560,7 @@ void main() {
     final library = LibraryController(repository: repository);
     await library.load();
 
-    await tester.pumpWidget(MindScroll(library: library));
+    await tester.pumpWidget(hermeticApp(library));
     await tester.tap(find.text('Notes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Metadata note'));
@@ -556,7 +577,7 @@ void main() {
         repository: InMemoryLibraryRepository(),
       );
       await library.load();
-      await tester.pumpWidget(MindScroll(library: library));
+      await tester.pumpWidget(hermeticApp(library));
       await tester.tap(find.text('Notes'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('+ New Note'));
@@ -754,7 +775,7 @@ void main() {
     usePhoneViewport(tester);
     final library = LibraryController(repository: InMemoryLibraryRepository());
     await library.load();
-    await tester.pumpWidget(MindScroll(library: library));
+    await tester.pumpWidget(hermeticApp(library));
     await tester.tap(find.text('Notes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('+ New Note'));
@@ -781,7 +802,7 @@ void main() {
     final repository = DelayedNoteRepository();
     final library = LibraryController(repository: repository);
     await library.load();
-    await tester.pumpWidget(MindScroll(library: library));
+    await tester.pumpWidget(hermeticApp(library));
     await tester.tap(find.text('Notes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('+ New Note'));

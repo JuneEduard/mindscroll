@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../controllers/library_controller.dart';
+import '../data/ai_settings_store.dart';
 import '../models/questions.dart';
+import '../services/pdf_picker.dart';
+import '../services/pdf_text_service.dart';
+import '../services/question_generator.dart';
 import '../theme/mindscroll_theme.dart';
+import 'ai_settings_screen.dart';
 import 'create_sheet.dart';
 import 'folder_detail.dart';
 import 'notes_screen.dart';
@@ -16,9 +21,20 @@ import 'study_set_card.dart';
 /// (SQLite-backed, ChangeNotifier) which this view listens to via
 /// [AnimatedBuilder].
 class Dashboard extends StatefulWidget {
-  const Dashboard({super.key, required this.library});
+  const Dashboard({
+    super.key,
+    required this.library,
+    required this.settingsStore,
+    required this.pdfPicker,
+    required this.pdfTextService,
+    required this.questionGenerator,
+  });
 
   final LibraryController library;
+  final AiSettingsStore settingsStore;
+  final PdfPicker pdfPicker;
+  final PdfTextService pdfTextService;
+  final QuestionGenerator questionGenerator;
 
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -371,7 +387,12 @@ class _DashboardState extends State<Dashboard> {
             const SizedBox(width: 12),
             IconButton(
               tooltip: 'Open settings',
-              onPressed: () => _showMessage('Settings opened'),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AiSettingsScreen(store: widget.settingsStore),
+                ),
+              ),
               icon: SvgPicture.asset(
                 'assets/icons/ca951.svg',
                 width: 24,
