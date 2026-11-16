@@ -56,8 +56,8 @@ mechanisms), stays free, and adds AI-assisted question generation.
 | Session summary end screen (score, time, review missed) | ✅ Implemented (Sprint 2) |
 | MCQ + True/False question authoring | ✅ Implemented (Sprint 2) |
 | Optional-folder rich-text notes: create/edit/delete, save in place | ✅ Implemented (Sprint 3) |
-| PDF text extraction | 🔜 Sprint 3 (deferred) |
-| AI question generation (DeepSeek-compatible API) | 🔜 Sprint 3 (deferred) |
+| PDF text extraction | ✅ Implemented (Sprint 3; host-tested, device verification pending) |
+| AI question generation (DeepSeek-compatible API) | ✅ Implemented (Sprint 3; host-tested with fakes, live API verification pending) |
 | Daily streak tracking logic | 🔜 Sprint 4 |
 
 ## Screens
@@ -74,6 +74,13 @@ mechanisms), stays free, and adds AI-assisted question generation.
    is the default), bold/italic/heading/list/code formatting, word count and
    save status. Save updates the same note without leaving the editor; notes
    can be reopened, edited and deleted.
+5. **AI Settings** — locally persisted API key, DeepSeek-compatible endpoint
+   and model, with validation, show/hide key and Clear API key actions.
+6. **Import PDF** — selects a text-based PDF, extracts embedded text on device,
+   visibly discloses truncation, and requests a mixed MCQ/True–False draft.
+7. **AI Draft Review** — add/edit/delete generated questions in memory, discard
+   without persistence, or use **Save set** once to insert the set and all
+   reviewed questions in one SQLite transaction.
 
 ## Tech Stack & Architecture
 
@@ -88,15 +95,18 @@ mechanisms), stays free, and adds AI-assisted question generation.
   - *Business logic* (`lib/controllers/`) — native Flutter state management
     (`ChangeNotifier` + `AnimatedBuilder`); quiz engine handles selection lock,
     correctness, haptics trigger point and explanation visibility.
-  - *Models* (`lib/models/`) — `Question`, `StudySet`, `StudyFolder`, `Note`.
+  - *Models* (`lib/models/`) — questions, sets, folders, notes, AI settings and
+    generated question drafts.
   - *Local data* (`lib/data/`) — SQLite (sqflite) repository behind an
     interface; schema v4 (folders/sets/questions with FK cascade + MCQ/T/F
     question types + optional-folder rich-text notes; chained v1→v4
     migrations), first-launch seed. Note Delta JSON and plain-text snapshots
-    are stored together. `Shared Preferences` planned for settings/streaks
-    *(Sprint 4)*.
-  - *External services* — DeepSeek-compatible AI API, OS file picker
-    *(Sprint 3)*.
+    are stored together. PDF/AI set and question insertion is transactional.
+    AI settings use `flutter_secure_storage`; Shared Preferences remains planned
+    for streaks *(Sprint 4)*.
+  - *External services* — OS file picker, on-device embedded PDF text extraction
+    (`read_pdf_text`), and direct DeepSeek-compatible chat-completions API using
+    Dart HTTP/JSON. No backend or OCR.
 - **Rich text:** `flutter_quill` 11.6.0 with Flutter/Quill localization
   delegates; documents persist as Quill Delta JSON.
 - **No third-party state-management packages** — native `StatefulWidget` /
@@ -108,24 +118,30 @@ mechanisms), stays free, and adds AI-assisted question generation.
 lib/
 ├── main.dart                  # App entry, wires in the theme + library
 ├── theme/mindscroll_theme.dart # Midnight Violet M3 ColorScheme + theme
-├── models/questions.dart      # Question, StudySet, StudyFolder, StudySetSource
-├── models/note.dart           # Rich note (Delta JSON, optional folder, timestamps)
+├── models/                    # Library, notes, AI settings and question drafts
 ├── controllers/
 │   ├── quiz_controller.dart   # Per-set quiz engine (selection lock, haptics)
-│   └── library_controller.dart # Shared folder/set library (ChangeNotifier)
+│   └── library_controller.dart # Shared library and transactional import
 ├── data/
 │   ├── library_repository.dart    # Repository interface + in-memory impl
 │   ├── sqlite_library_repository.dart # SQLite impl (sqflite), FK cascade
+│   ├── ai_settings_store.dart     # Secure and in-memory AI settings stores
 │   └── seed_content.dart          # First-launch sample content
+├── services/
+│   ├── pdf_picker.dart        # Single-PDF OS picker
+│   ├── pdf_text_service.dart  # Embedded text extraction + 60k-char policy
+│   └── question_generator.dart # DeepSeek-compatible transport + validation
 └── views/
-    ├── dashboard.dart         # Home screen
+    ├── dashboard.dart         # Home screen and import navigation
+    ├── ai_settings_screen.dart # Local AI configuration
+    ├── pdf_import_screen.dart # Select/extract/generate flow
     ├── reel_quiz_feed.dart    # Vertical snap-scrolling quiz reel
     ├── folder_detail.dart     # Folder contents + metrics
-    ├── set_editor.dart        # Question editor (add/edit/delete)
+    ├── set_editor.dart        # Immediate editor + isolated AI draft mode
     ├── session_summary.dart   # End-of-set summary page (metrics, restart)
     ├── notes_screen.dart      # Notes tab + note editor
     ├── create_sheet.dart      # Shared create/rename bottom sheet
-    └── study_set_card.dart    # Shared study set tile (with options menu)
+    └── study_set_card.dart    # Shared study set tile (with source badge)
 tool/
 └── figma_sync.dart            # Figma REST API → design tokens sync
 fonts/                         # Bundled Inter (OFL)
@@ -150,19 +166,29 @@ flutter run --profile
 ## Testing
 
 ```bash
-flutter analyze   # static analysis (0 issues expected)
-flutter test      # 37 tests: existing dashboard/folder/set/question/reel flows,
-                  # note create/edit/delete, rich formatting and toolbar state,
-                  # stable Quill focus, toolbar IME avoidance, stable saves,
-                  # controller folder behavior, SQLite round-trips and v1→v4
-                  # migrations, including partially applied v4 recovery
-                  # (sqflite_common_ffi on the host)
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
 ```
 
-The Android profile flow was also checked on device for v3→v4 preservation,
-optional folder assignment, formatting, save-in-place and reopen persistence.
-Continuous soft-keyboard input retains Quill focus, the toolbar remains usable
-above the IME, and applied formatting survives save and reopen.
+Final Sprint 3 host gate (17 Nov): formatting changed **0 files**, analysis found
+**0 issues**, and **75/75 tests passed**. Coverage includes existing
+dashboard/folder/set/question/reel/notes flows, SQLite round-trips and v1→v4
+migrations, AI settings and secure-store fakes, PDF normalization/truncation,
+strict mixed-question generation, isolated draft editing, failure/cancellation
+boundaries, and one transactional PDF/AI import.
+
+The Android profile flow was previously checked on device for v3→v4 preservation
+and notes behavior. For PDF/AI, the arm64 profile APK built successfully
+(40.3 MB) with `-P android.builtInKotlin=true`; the checked-in AGP compatibility
+setting otherwise omits `file_picker` Kotlin compilation. The documented Android
+15 wireless device was unreachable, so APK installation, secure-settings
+restart persistence, native PDF selection/extraction, fake-endpoint review/save,
+source badge, force-stop/relaunch persistence, and scanned-PDF behavior remain
+**not verified on device**.
+
+Live external API verification: not run (no user credentials supplied). Host
+fakes do not prove DeepSeek interoperability.
 
 ## Roadmap (proposal schedule)
 
@@ -170,8 +196,8 @@ above the IME, and applied formatting survives save and reopen.
 |---|---|---|---|
 | 28 Oct – 03 Nov | 1.1, 1.2 | Flutter UI & reel feed working and usable | ✅ Done |
 | 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | ✅ Done |
-| 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | 🚧 Notes done; PDF/AI deferred by user |
-| 18 Nov – 27 Nov | 4.2 | Streak tracker completed | 🔜 |
+| 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | ✅ Implementation + 75 host tests done; device/live API checks pending |
+| 18 Nov – 27 Nov | 4.2 | Streak tracker completed | 🔜 Not started |
 
 ## Generative AI Usage Acknowledgement
 
@@ -181,11 +207,14 @@ Generative AI tools were used in the development of this project:
   comparing technologies (Google Gemini, NotebookLM); **Figma Make** used to
   speed up design/prototyping of screen layouts.
 - **Development assistance** — an AI coding assistant (Kimi Code CLI) was used
-  for code generation, bug diagnosis (overflow root causes, widget lifecycle
-  crashes), Figma-export adaptation, and tooling (DevTools VM-service
-  integration, Figma token sync).
-- **In-app pipeline (planned)** — a DeepSeek-compatible AI API will generate
-  quiz questions from extracted PDF/notes text at runtime.
+  for code generation, bug diagnosis, Figma-export adaptation, tooling, and the
+  Sprint 3 PDF/AI settings, extraction, generation, draft-review and transactional
+  import implementation. The Figma prompt and barebones-first strategy are
+  recorded in `docs/progress-log.md`.
+- **In-app pipeline** — a user-configured DeepSeek-compatible AI API generates
+  mixed quiz drafts from extracted PDF text at runtime. Generation is validated
+  with host fakes; live external API interoperability remains unverified because
+  no user credentials were supplied.
 
 ## License & Credits
 

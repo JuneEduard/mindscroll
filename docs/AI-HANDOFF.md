@@ -29,7 +29,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 37/37 passing), so any later failure is clearly
+   `flutter test` (currently 75/75 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -44,42 +44,47 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-08 11:01 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `master` — note-authoring redesign merged locally through
-  `c6ceb92`; partially applied v4 migration recovery committed locally, not pushed.
-- **Working tree:** clean; no temporary verification artifacts remain.
-- **Verification (2026-11-08 11:01 HKT, merged master):**
-  - Dart format check — 20 files, 0 changes.
-  - `flutter analyze` — no issues; `flutter test` — **37/37 passing**.
-  - A real v3 database already containing both v4 note columns reproduced the
-    duplicate-column launch exception before the fix and preserves its note
-    after the conditional migration.
-  - Android 15 (2201122G) 35.8 MB profile APK build/install succeeded. The app
-    relaunched to the dashboard with no Flutter/AndroidRuntime exception; the
-    database advanced to v4 and the existing note title/body remained intact.
-- **Sprint status:** Sprint 1 + 2 complete. Sprint 3 PARTIAL — rich notes done;
-  PDF extraction + AI generation **deferred by user decision** (not
-  cancelled). Sprint 4 (streaks, 18–27 Nov) not started.
+- **Last updated:** 2026-11-17 01:45 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `feature/pdf-ai-import` — implementation through `ba84af5`,
+  followed by the Task 8 documentation commit. Not pushed.
+- **Working tree:** clean after the Task 8 documentation commit; no temporary
+  verification artifacts remain.
+- **Verification (2026-11-17 01:44 HKT):**
+  - Dart format check — 34 files, 0 changes.
+  - `flutter analyze` — no issues; `flutter test` — **75/75 passing**.
+  - Arm64 profile APK built at `build/app/outputs/flutter-apk/app-profile.apk`
+    (40.3 MB) with `-P android.builtInKotlin=true`. The unmodified brief command
+    fails because `file_picker` Kotlin is not compiled with the checked-in AGP
+    compatibility setting; no production code was changed in Task 8.
+  - Android 15 device checks not run: no wireless ADB device or mDNS service was
+    reachable. Live external API verification not run (no user credentials
+    supplied).
+- **Sprint status:** Sprint 1 + 2 complete. Sprint 3 implementation and host
+  verification complete (notes + PDF/AI); native device and live external API
+  checks remain unverified. Sprint 4 (streaks, 18–27 Nov) **not started**.
 
 ## Current focus / open items
 
-- Notes use nullable folder assignment (**No folder** default), Quill Delta
-  JSON plus plain-text body, SQLite **schema v4**, and save-in-place updates.
-  Folder deletion preserves notes and nulls their folder IDs. The v4 upgrade
-  tolerates either note column already existing in a v3-marked database.
-- `NoteEditorScreen` owns stable Quill focus/scroll instances, pads its toolbar
-  by the bottom view inset, and wraps metadata when a two-digit hour needs more
-  width; these behaviors have regression coverage.
+- PDF/AI settings, extraction, strict mixed-question generation, in-memory draft
+  review, one transactional save and the existing source badge are implemented.
+  SQLite remains **schema v4**; settings use `flutter_secure_storage`.
+- Device verification still needs a real text PDF and deterministic local/mock
+  endpoint: settings restart persistence, native selection/extraction,
+  truncation, mixed draft edit/delete, one save, badge, force-stop/relaunch and
+  empty/scanned behavior.
 - `StudySet.lastReviewed` is still a display string; a future timestamp
   migration must use schema v5. Attempt history remains deferred to Sprint 4.
-- Dashboard bottom-nav index 2 (Import PDF) is still a placeholder snackbar.
 
 ## Next steps
 
-1. Remaining Sprint 3 scope when the user wants it: PDF text extraction +
-   DeepSeek-compatible AI question generation (emit MCQ and T/F; review
-   generated questions via the existing set editor before saving).
-2. Push `master` only if the user wants.
+1. When the documented Android 15 device is reachable, install the profile APK
+   and perform the device checklist without deleting user data; clean up only
+   new verification artifacts.
+2. Run one live DeepSeek-compatible generation only if the user supplies a key;
+   never infer live compatibility from host fakes.
+3. Resolve the AGP/`file_picker` Kotlin build compatibility in a separate code
+   task if desired; Task 8 intentionally left production files unchanged.
+4. Keep Sprint 4 not started until explicitly scheduled. Push only if wanted.
 
 ## Environment notes
 
@@ -88,8 +93,26 @@ the other assistant has edited it.
   (`adb-9eb0028f-52LqU1 (3)._adb-tls-connect._tcp`).
 - Standard checks: `flutter analyze`, `flutter test`; use `flutter run --profile`
   for performance work (debug/JIT is not representative).
+- Current PDF/AI profile build workaround: append `-P android.builtInKotlin=true`
+  to `flutter build apk`; do not treat this as device verification.
 
 ## Handoff log (newest first)
+
+### 2026-11-17 01:45 HKT — Kimi Code CLI (Sprint 3 PDF/AI reporting)
+
+- Final host gate: format 34 files/0 changes; `flutter analyze` clean;
+  `flutter test` **75/75 passing**.
+- Brief profile-build command failed at missing `FilePickerPlugin`; confirmed
+  `file_picker 11.0.3` had Kotlin source but no Kotlin compile task under the
+  checked-in compatibility flag. Build with one-off
+  `-P android.builtInKotlin=true` succeeded (40.3 MB APK).
+- Android 15 target `2201122G` /
+  `adb-9eb0028f-52LqU1 (3)._adb-tls-connect._tcp` was not discoverable or
+  resolvable. Install and all device checks remain unrun. Live external API
+  verification not run (no user credentials supplied).
+- Updated README/progress/handoff with implementation, Figma prompt,
+  barebones-first strategy and verification limits. Restored only this run's two
+  line-ending-only generated header diffs. Sprint 4 remains not started.
 
 ### 2026-11-08 11:01 HKT — Kimi Code CLI (launch migration recovery)
 

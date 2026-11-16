@@ -7,6 +7,98 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Sprint 3 implementation complete — PDF/AI host verification (17 Nov)
+
+- **Implementation:** the deferred PDF/AI scope is implemented through
+  `ba84af5` on `feature/pdf-ai-import`. AI Settings persist an obscured API key,
+  endpoint and model through `flutter_secure_storage`. PDF import selects one
+  document, extracts embedded text on device, normalizes whitespace, limits the
+  request to 60,000 characters with a visible truncation notice, and validates a
+  mixed MCQ/True–False response. Generated questions remain isolated in draft
+  review for add/edit/delete; only **Save set** performs one transactional SQLite
+  insertion and returns the existing `PDF (AI-Generated)` badge. Cancellation and
+  failures save nothing. Schema remains v4.
+- **Final host gate:**
+  - `/c/Projects/flutter_sdk/flutter/bin/dart format --output=none --set-exit-if-changed lib test`
+    — **PASS**, 34 files, 0 changes.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` — **PASS**, no issues.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **PASS**, **75/75 tests**.
+- **Android profile build:** the brief command
+  `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
+  failed because generated Java registration could not find `FilePickerPlugin`.
+  Investigation found the Kotlin source in `file_picker 11.0.3`, but no Kotlin
+  compile task under the checked-in `android.builtInKotlin=false` AGP 9
+  compatibility setting. A one-off, no-source-change build with
+  `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64 -P android.builtInKotlin=true`
+  succeeded: `build/app/outputs/flutter-apk/app-profile.apk`, **40.3 MB**
+  (42,279,161 bytes). The underlying build-setting/plugin compatibility concern
+  remains documented rather than changing production code in Task 8.
+- **Android 15 device verification: not run.** The documented target is model
+  `2201122G`, wireless ADB ID
+  `adb-9eb0028f-52LqU1 (3)._adb-tls-connect._tcp`. `adb devices -l` and
+  `adb mdns services` returned no devices/services; `adb connect` reported that
+  the documented mDNS host could not be resolved. Therefore the APK was not
+  installed and no real-PDF or deterministic local/mock-endpoint device run was
+  possible. Secure-settings restart persistence, native picker/extraction,
+  truncation display, mixed draft edit/delete, single transactional save, source
+  badge, force-stop/relaunch persistence, and empty/scanned PDF behavior all
+  remain unverified on device. No user data was changed and no verification
+  artifacts were created on a device.
+- **Live external API verification: not run (no user credentials supplied)**.
+  The 75 host tests use fakes and do not establish live DeepSeek compatibility.
+- **Cleanup:** only line-ending-only diffs in
+  `linux/flutter/generated_plugin_registrant.h` and
+  `windows/flutter/generated_plugin_registrant.h` produced by this verification
+  were restored. Substantive generated plugin registrations from Task 7 remain.
+- **Sprint 4:** not started.
+
+### Figma prompt and barebones-first strategy
+
+Kimi Code CLI prepared the following Figma AI prompt during the approved design
+phase. The implementation deliberately used the existing Midnight Violet theme,
+Inter, Material controls, safe areas and single-column layouts first, reusing the
+set editor rather than adapting a new visual design. This barebones-first
+boundary keeps behavior and tests stable for a later Figma-only visual pass and
+avoids redesigning unrelated screens.
+
+> Design a functional Android mobile UI for MindScroll's new PDF-to-quiz import
+> flow. MindScroll is a dark-mode microlearning app whose existing visual system
+> is Midnight Violet, Material 3, Inter typography, rounded 12 px cards, violet
+> primary actions, compact 16 px screen padding, and accessible secondary text.
+> Preserve that system rather than introducing a new brand, gradients, or a
+> light theme. Design at a 360 x 800 logical-pixel reference size with safe-area
+> spacing and readable touch targets.
+>
+> Create three primary frames plus supporting states:
+>
+> 1. AI Settings, opened from the dashboard gear: back arrow, title, API key
+>    password field with show/hide action, endpoint field, model field, short
+>    local-storage privacy note, Save settings primary button, and Clear API key
+>    secondary/destructive action. Include a saved confirmation state.
+> 2. Import PDF, opened from the existing bottom navigation: back arrow and
+>    title, a prominent single-PDF picker card, selected filename state, study
+>    set title field, destination folder dropdown, question-count stepper with
+>    default 10 and range 5-20, extraction status, a truncation notice area,
+>    Generate questions primary button, and a small AI Settings shortcut.
+>    Include loading states for Extracting PDF and Generating questions, plus
+>    actionable empty-text, missing-API-key, network, and invalid-response error
+>    states.
+> 3. Review generated questions: reuse the app's existing study-set editor
+>    language with numbered question cards, MCQ and T/F labels, prompt previews,
+>    correct-answer previews, edit/delete actions, Add Question, and a Save set
+>    app-bar action. Show that this is an unsaved AI-generated draft. Include an
+>    empty-draft state and discard-confirmation dialog.
+>
+> The flow is select PDF, extract on-device, generate MCQ and True/False drafts,
+> review/edit/delete, then save once. Do not imply that questions are saved
+> before review. Use realistic mobile-learning copy and a sample COMP4521 PDF.
+> Keep layouts simple to implement in Flutter using AppBar, Scaffold, Card,
+> TextField, DropdownButtonFormField, FilledButton, OutlinedButton, ListView,
+> Snackbar, and AlertDialog. Avoid custom illustration, complex charts, nested
+> navigation, glass effects, and decorative components that would require
+> significant rework. Return neatly named frames and reusable components with
+> auto layout and clearly labeled states.
+
 ## Sprint 3 completion — PDF/AI design approved (17 Nov)
 
 - The user resumed the deferred PDF extraction and AI question-generation scope
@@ -332,6 +424,23 @@
 ### Sprint 3 (11 Nov – 17 Nov)
 
 **Kimi Code CLI (AI coding assistant)**
+- Implemented the approved PDF/AI design task-by-task with test-first focused
+  suites: validated secure/in-memory settings stores, PDF selection and text
+  preparation, DeepSeek-compatible transport and strict mixed-question parsing,
+  atomic repository insertion, barebones AI Settings, isolated draft editing,
+  and the complete import route/navigation. Increased the host suite from
+  **37 to 75 tests**; final format and analysis checks are clean.
+- Prepared the full Figma AI prompt quoted in the Sprint 3 completion entry
+  above, covering AI Settings, import/loading/error states and draft review.
+  Followed the agreed **barebones-first** strategy: existing theme and Material
+  components, no unrelated visual redesign, and a later Figma pass limited to
+  presentation rather than behavior.
+- Performed Task 8 verification and documentation only, with no production-code
+  changes. Diagnosed the profile-build failure as AGP/Kotlin compatibility that
+  omitted `file_picker` Kotlin compilation, verified a one-command built-in
+  Kotlin override, and built the 40.3 MB profile APK. Recorded the unavailable
+  wireless device and absent live credentials explicitly; did not claim native
+  device or external-service verification.
 - Resumed the deferred PDF/AI scope, compared on-device and backend approaches,
   and documented the user-approved architecture in the PDF/AI import design
   spec. Prepared a Figma AI prompt for AI Settings, PDF import states and draft

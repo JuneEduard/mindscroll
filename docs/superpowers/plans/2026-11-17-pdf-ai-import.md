@@ -901,24 +901,32 @@ git commit -m "PDF: import AI-generated quizzes after review"
 - Consumes: the complete flow from Task 7.
 - Produces: factual final feature status, exact verification results, AI-usage record, and current handoff.
 
-- [ ] **Step 1: Build the Android profile APK**
+- [x] **Step 1: Build the Android profile APK**
 
 Run: `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
 Expected: `Built build/app/outputs/flutter-apk/app-profile.apk`.
+
+Actual: the unmodified command failed because `file_picker` Kotlin was not
+compiled with the checked-in AGP compatibility setting. Re-running with the
+one-off `-P android.builtInKotlin=true` project argument built the 40.3 MB APK
+successfully without changing production code.
 
 - [ ] **Step 2: Verify on the Android 15 device**
 
 Connect the documented wireless ADB device, install with `adb install -r build/app/outputs/flutter-apk/app-profile.apk`, and use a real text-based PDF. Verify settings restart persistence, PDF selection/extraction, truncation notice when applicable, mixed draft review, edit/delete, one transactional save, source badge, and force-stop/relaunch persistence. Use a deterministic fake/local test HTTP endpoint for the device end-to-end run so no real key is embedded in test artifacts. Exercise empty/scanned PDF behavior if such a file is available.
 
-- [ ] **Step 3: Verify the live API only if credentials are supplied**
+Actual: not run. The documented wireless device was not connected or
+discoverable, and its mDNS name did not resolve. All device checks remain open.
+
+- [x] **Step 3: Verify the live API only if credentials are supplied**
 
 If the user enters a DeepSeek-compatible key, run one real generation and record model/endpoint, question types, review/save, and any error without recording the key. If no key is supplied, explicitly record `Live external API verification: not run (no user credentials supplied)`; do not claim the mocked run proves the live service.
 
-- [ ] **Step 4: Re-run the final host gate and inspect generated files**
+- [x] **Step 4: Re-run the final host gate and inspect generated files**
 
 Run the format/analyze/test commands from Task 7 Step 5 and `git status --short`. Keep substantive generated plugin registrations required by the new plugins, remove only temporary artifacts created by verification, and never discard unrelated user files.
 
-- [ ] **Step 5: Update documentation and commit**
+- [x] **Step 5: Update documentation and commit**
 
 Update README feature statuses and test count, prepend actual Sprint 3 completion/verification details to `docs/progress-log.md`, append Kimi Code CLI AI-usage facts including the Figma prompt and barebones-first strategy, and refresh the Snapshot/current focus/next steps plus a new handoff entry in `docs/AI-HANDOFF.md`. Sprint 4 remains not started.
 
