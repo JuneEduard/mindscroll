@@ -21,7 +21,9 @@ class FilePdfPicker implements PdfPicker {
     if (file == null) return null;
     final path = file.path;
     if (path == null) {
-      throw const FormatException('The selected PDF has no readable local path');
+      throw const FormatException(
+        'The selected PDF has no readable local path',
+      );
     }
     return PickedPdf(name: file.name, path: path);
   }
