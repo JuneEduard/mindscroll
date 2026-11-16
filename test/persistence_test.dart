@@ -122,6 +122,86 @@ void main() {
     await reopened.close();
   });
 
+  test(
+    'PDF/AI set and attached questions survive a simulated restart',
+    () async {
+      final repo = SqliteLibraryRepository(databaseName: dbPath);
+      await repo.insertFolder(
+        const StudyFolder(id: 'biology', name: 'Biology'),
+      );
+      await repo.insertStudySet(
+        const StudySet(
+          id: 'pdf-set',
+          title: 'Reviewed biology import',
+          folderId: 'biology',
+          source: StudySetSource.pdfAi,
+          questions: [
+            Question(
+              id: 'pdf-mcq',
+              category: 'Biology',
+              prompt: 'Which organelle produces ATP?',
+              options: [
+                'Nucleus',
+                'Mitochondrion',
+                'Ribosome',
+                'Golgi apparatus',
+              ],
+              correctIndex: 1,
+              explanation:
+                  'Mitochondria produce ATP through cellular respiration.',
+            ),
+            Question(
+              id: 'pdf-tf',
+              category: 'Biology',
+              prompt: 'DNA is double-stranded.',
+              type: QuestionType.trueFalse,
+              options: ['True', 'False'],
+              correctIndex: 0,
+              explanation: 'DNA normally has two complementary strands.',
+            ),
+          ],
+        ),
+      );
+      await repo.close();
+
+      final reopened = SqliteLibraryRepository(databaseName: dbPath);
+      final saved = (await reopened.loadStudySets()).singleWhere(
+        (set) => set.id == 'pdf-set',
+      );
+      await reopened.close();
+
+      expect(saved.source, StudySetSource.pdfAi);
+      expect(saved.questions, hasLength(2));
+      expect(saved.questions.map((question) => question.id), [
+        'pdf-mcq',
+        'pdf-tf',
+      ]);
+
+      final mcq = saved.questions[0];
+      expect(mcq.type, QuestionType.mcq);
+      expect(mcq.options, [
+        'Nucleus',
+        'Mitochondrion',
+        'Ribosome',
+        'Golgi apparatus',
+      ]);
+      expect(mcq.correctIndex, 1);
+      expect(
+        mcq.explanation,
+        'Mitochondria produce ATP through cellular respiration.',
+      );
+
+      final trueFalse = saved.questions[1];
+      expect(trueFalse.type, QuestionType.trueFalse);
+      expect(trueFalse.options, ['True', 'False']);
+      expect(trueFalse.correctIndex, 0);
+      expect(
+        trueFalse.explanation,
+        'DNA normally has two complementary strands.',
+      );
+    },
+  );
+
   test('True/False questions round-trip through SQLite', () async {
     final repo = SqliteLibraryRepository(databaseName: dbPath);
     await repo.insertQuestion(

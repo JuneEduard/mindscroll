@@ -230,13 +230,21 @@ class SqliteLibraryRepository implements LibraryRepository {
   @override
   Future<void> insertStudySet(StudySet studySet) async {
     final db = await _database();
-    await db.insert('study_sets', {
-      'id': studySet.id,
-      'title': studySet.title,
-      'folder_id': studySet.folderId,
-      'source': studySet.source.name,
-      'last_reviewed': studySet.lastReviewed,
-      'created_at': DateTime.now().millisecondsSinceEpoch,
+    await db.transaction((txn) async {
+      await txn.insert('study_sets', {
+        'id': studySet.id,
+        'title': studySet.title,
+        'folder_id': studySet.folderId,
+        'source': studySet.source.name,
+        'last_reviewed': studySet.lastReviewed,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      });
+      for (var index = 0; index < studySet.questions.length; index++) {
+        await txn.insert(
+          'questions',
+          _questionRow(studySet.id, studySet.questions[index], index),
+        );
+      }
     });
   }
 

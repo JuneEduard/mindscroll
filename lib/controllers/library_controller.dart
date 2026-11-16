@@ -100,6 +100,20 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<StudySet> importStudySet(StudySet draft) async {
+    final imported = StudySet(
+      id: _newId('set'),
+      title: draft.title,
+      folderId: draft.folderId,
+      source: StudySetSource.pdfAi,
+      questions: draft.questions,
+    );
+    await repository.insertStudySet(imported);
+    _studySets = [imported, ..._studySets];
+    notifyListeners();
+    return imported;
+  }
+
   Future<void> renameStudySet(String setId, String title) async {
     final set = setById(setId);
     if (set == null) return;

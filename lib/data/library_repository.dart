@@ -19,6 +19,7 @@ abstract class LibraryRepository {
   /// notes are preserved with optional folder linking cleared.
   Future<void> deleteFolder(String folderId);
 
+  /// Inserts the set and its attached questions in their list order.
   Future<void> insertStudySet(StudySet studySet);
   Future<void> updateStudySet(StudySet studySet);
   Future<void> deleteStudySet(String studySetId);
