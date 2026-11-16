@@ -4,18 +4,43 @@ import '../controllers/library_controller.dart';
 import '../models/questions.dart';
 import '../theme/mindscroll_theme.dart';
 
-/// Question editor for a study set (Sprint 2): list, add, edit and delete
-/// the set's questions. All mutations go through [LibraryController], so
-/// the dashboard and folder detail update automatically.
-class SetEditorScreen extends StatelessWidget {
+/// Question editor for manual sets and isolated AI draft review. Manual edits
+/// write through to [LibraryController]; draft edits remain local until Save.
+class SetEditorScreen extends StatefulWidget {
   const SetEditorScreen({
+    Key? key,
+    required String setId,
+    required LibraryController library,
+  }) : this._(key: key, setId: setId, library: library);
+
+  const SetEditorScreen.draft({
+    Key? key,
+    required StudySet draftSet,
+    required LibraryController library,
+  }) : this._(key: key, draftSet: draftSet, library: library);
+
+  const SetEditorScreen._({
     super.key,
-    required this.setId,
+    this.setId,
+    this.draftSet,
     required this.library,
   });
 
-  final String setId;
+  final String? setId;
+  final StudySet? draftSet;
   final LibraryController library;
+
+  @override
+  State<SetEditorScreen> createState() => _SetEditorScreenState();
+}
+
+class _SetEditorScreenState extends State<SetEditorScreen> {
+  late StudySet _draft = widget.draftSet!.copyWith(
+    questions: List.of(widget.draftSet!.questions),
+  );
+  bool _dirty = false;
+
+  bool get _isDraft => widget.draftSet != null;
 
   void _showMessage(BuildContext context, String message) {
     final messenger = ScaffoldMessenger.of(context);
@@ -38,15 +63,29 @@ class SetEditorScreen extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => QuestionEditScreen(
           existing: existing,
-          newId: library.newQuestionId,
+          newId: widget.library.newQuestionId,
         ),
       ),
     );
-    if (question == null || !context.mounted) return;
-    await library.saveQuestion(setId, question);
-    if (context.mounted) {
+    if (question == null || !mounted) return;
+    if (_isDraft) {
+      setState(() {
+        final questions = List.of(_draft.questions);
+        final index = questions.indexWhere((q) => q.id == question.id);
+        if (index < 0) {
+          questions.add(question);
+        } else {
+          questions[index] = question;
+        }
+        _draft = _draft.copyWith(questions: questions);
+        _dirty = true;
+      });
+    } else {
+      await widget.library.saveQuestion(widget.setId!, question);
+    }
+    if (mounted) {
       _showMessage(
-        context,
+        this.context,
         existing == null ? 'Question added' : 'Question saved',
       );
     }
@@ -70,134 +109,201 @@ class SetEditorScreen extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true && context.mounted) {
-      await library.deleteQuestion(setId, question.id);
-      if (context.mounted) _showMessage(context, 'Question deleted');
+    if (confirmed != true || !mounted) return;
+    if (_isDraft) {
+      setState(() {
+        _draft = _draft.copyWith(
+          questions: _draft.questions
+              .where((q) => q.id != question.id)
+              .toList(),
+        );
+        _dirty = true;
+      });
+    } else {
+      await widget.library.deleteQuestion(widget.setId!, question.id);
     }
+    if (mounted) _showMessage(this.context, 'Question deleted');
+  }
+
+  Future<void> _confirmDiscard(bool didPop) async {
+    if (didPop || !_isDraft || !_dirty) return;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard draft changes?'),
+        content: const Text('Your review changes will be lost.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: library,
+      animation: widget.library,
       builder: (context, _) {
-        final set = library.setById(setId);
+        final set = _isDraft ? _draft : widget.library.setById(widget.setId!);
         if (set == null) {
           // The set was deleted elsewhere — nothing to edit.
           return const Scaffold(body: Center(child: Text('Set not found')));
         }
         final questions = set.questions;
 
-        return Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              tooltip: 'Back',
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back),
+        return PopScope(
+          canPop: !_isDraft || !_dirty,
+          onPopInvokedWithResult: (didPop, result) => _confirmDiscard(didPop),
+          child: Scaffold(
+            appBar: AppBar(
+              leading: IconButton(
+                tooltip: 'Back',
+                onPressed: () => Navigator.maybePop(context),
+                icon: const Icon(Icons.arrow_back),
+              ),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    set.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: inter(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  if (_isDraft)
+                    Text(
+                      'AI draft',
+                      style: inter(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                ],
+              ),
+              actions: [
+                if (_isDraft)
+                  TextButton(
+                    onPressed: questions.isEmpty
+                        ? null
+                        : () => Navigator.pop(context, _draft),
+                    child: Text(
+                      'Save set',
+                      style: inter(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+              ],
             ),
-            title: Text(
-              set.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: inter(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ),
-          body: SafeArea(
-            top: false,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${questions.length} Questions',
-                        style: inter(
-                          fontSize: 16,
-                          height: 22 / 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _openQuestionForm(context),
-                      style: TextButton.styleFrom(
-                        minimumSize: Size.zero,
-                        padding: EdgeInsets.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(
-                        '+ Add Question',
-                        style: inter(fontSize: 14, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (questions.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 36,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.quiz_outlined,
-                          color: Theme.of(context).colorScheme.primary,
-                          size: 32,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No questions yet',
+            body: SafeArea(
+              top: false,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${questions.length} Questions',
                           style: inter(
-                            fontSize: 15,
+                            fontSize: 16,
+                            height: 22 / 16,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Add your first question to make this set playable.',
-                          textAlign: TextAlign.center,
+                      ),
+                      TextButton(
+                        onPressed: () => _openQuestionForm(context),
+                        style: TextButton.styleFrom(
+                          minimumSize: Size.zero,
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          '+ Add Question',
                           style: inter(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                            fontSize: 12,
-                            height: 1.5,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                      ],
-                    ),
-                  )
-                else
-                  Column(
-                    children: [
-                      for (
-                        var index = 0;
-                        index < questions.length;
-                        index++
-                      ) ...[
-                        _QuestionTile(
-                          number: index + 1,
-                          question: questions[index],
-                          onEdit: () => _openQuestionForm(
-                            context,
-                            existing: questions[index],
-                          ),
-                          onDelete: () =>
-                              _confirmDelete(context, questions[index]),
-                        ),
-                        if (index != questions.length - 1)
-                          const SizedBox(height: 12),
-                      ],
+                      ),
                     ],
                   ),
-              ],
+                  const SizedBox(height: 12),
+                  if (questions.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 36,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.quiz_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 32,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No questions yet',
+                            style: inter(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _isDraft
+                                ? 'At least one question is required before saving.'
+                                : 'Add your first question to make this set playable.',
+                            textAlign: TextAlign.center,
+                            style: inter(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Column(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < questions.length;
+                          index++
+                        ) ...[
+                          _QuestionTile(
+                            number: index + 1,
+                            question: questions[index],
+                            onEdit: () => _openQuestionForm(
+                              context,
+                              existing: questions[index],
+                            ),
+                            onDelete: () =>
+                                _confirmDelete(context, questions[index]),
+                          ),
+                          if (index != questions.length - 1)
+                            const SizedBox(height: 12),
+                        ],
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
         );
