@@ -7,6 +7,26 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Sprint 3 completion — PDF/AI design approved (17 Nov)
+
+- The user resumed the deferred PDF extraction and AI question-generation scope
+  and approved direct, on-device processing: `file_picker` + MIT-licensed
+  `read_pdf_text`, a DeepSeek-compatible chat-completions request without a
+  backend, and locally persisted settings via `flutter_secure_storage`.
+- AI Settings will hold the API key, endpoint and model. Generated MCQ and T/F
+  questions will remain an in-memory draft for add/edit/delete review in the
+  existing set editor; only **Save set** will persist the PDF/AI set and its
+  questions together. No SQLite schema change is required.
+- The first import/settings UI will be barebones, using the existing Midnight
+  Violet theme and Material components so a later Figma pass can refine visuals
+  without reworking behavior. OCR, a backend proxy and unrelated screen
+  redesigns are outside this scope.
+- Approved design and the Figma AI generation prompt:
+  [`2026-11-17-pdf-ai-import-design.md`](superpowers/specs/2026-11-17-pdf-ai-import-design.md).
+- Pre-implementation baseline on merged `master`: `flutter analyze` — no
+  issues; `flutter test` — **37/37 passing**. Implementation and its
+  verification results will be logged separately after completion.
+
 ## Launch migration recovery (08 Nov)
 
 - **Root cause:** a device database marked as schema v3 already contained the
@@ -312,6 +332,12 @@
 ### Sprint 3 (11 Nov – 17 Nov)
 
 **Kimi Code CLI (AI coding assistant)**
+- Resumed the deferred PDF/AI scope, compared on-device and backend approaches,
+  and documented the user-approved architecture in the PDF/AI import design
+  spec. Prepared a Figma AI prompt for AI Settings, PDF import states and draft
+  review; agreed to implement a barebones themed UI first to reduce later
+  design-adaptation effort. No implementation verification is claimed by this
+  design-log entry.
 - Initial implementation (superseded by the later rich-note redesign):
   standalone plain-text notes with a `Note` model, SQLite schema v3 + chained
   migration, repository and `LibraryController` CRUD, the Notes bottom-nav tab
