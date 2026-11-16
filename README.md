@@ -179,9 +179,11 @@ strict mixed-question generation, isolated draft editing, failure/cancellation
 boundaries, and one transactional PDF/AI import.
 
 The Android profile flow was previously checked on device for v3→v4 preservation
-and notes behavior. For PDF/AI, the arm64 profile APK built successfully
-(40.3 MB) with `-P android.builtInKotlin=true`; the checked-in AGP compatibility
-setting otherwise omits `file_picker` Kotlin compilation. The documented Android
+and notes behavior. For PDF/AI, built-in Kotlin is now enabled permanently with
+`android.builtInKotlin=true` in `android/gradle.properties`;
+`android.newDsl=false` remains unchanged. The exact standard command
+`flutter build apk --profile --target-platform android-arm64` passes without a
+`-P` override and builds the 40.3 MB arm64 profile APK. The documented Android
 15 wireless device was unreachable, so APK installation, secure-settings
 restart persistence, native PDF selection/extraction, fake-endpoint review/save,
 source badge, force-stop/relaunch persistence, and scanned-PDF behavior remain

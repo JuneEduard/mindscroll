@@ -44,18 +44,18 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-17 01:45 HKT (UTC+8) by Kimi Code CLI
+- **Last updated:** 2026-11-17 01:50 HKT (UTC+8) by Kimi Code CLI
 - **Branch / HEAD:** `feature/pdf-ai-import` — implementation through `ba84af5`,
-  followed by the Task 8 documentation commit. Not pushed.
-- **Working tree:** clean after the Task 8 documentation commit; no temporary
-  verification artifacts remain.
-- **Verification (2026-11-17 01:44 HKT):**
-  - Dart format check — 34 files, 0 changes.
-  - `flutter analyze` — no issues; `flutter test` — **75/75 passing**.
-  - Arm64 profile APK built at `build/app/outputs/flutter-apk/app-profile.apk`
-    (40.3 MB) with `-P android.builtInKotlin=true`. The unmodified brief command
-    fails because `file_picker` Kotlin is not compiled with the checked-in AGP
-    compatibility setting; no production code was changed in Task 8.
+  Task 8 documentation, and the Android built-in Kotlin compatibility fix. Not
+  pushed.
+- **Working tree:** clean after the Android compatibility fix and documentation
+  commit; no temporary verification artifacts remain.
+- **Verification (2026-11-17 01:50 HKT):**
+  - `flutter analyze` — no issues (4.8s); `flutter test` — **75/75 passing**.
+  - `android.builtInKotlin=true` is enabled permanently in
+    `android/gradle.properties`; `android.newDsl=false` remains unchanged. The
+    exact standard arm64 profile build passes without a `-P` override and
+    produces `build/app/outputs/flutter-apk/app-profile.apk` (40.3 MB).
   - Android 15 device checks not run: no wireless ADB device or mDNS service was
     reachable. Live external API verification not run (no user credentials
     supplied).
@@ -82,9 +82,7 @@ the other assistant has edited it.
    new verification artifacts.
 2. Run one live DeepSeek-compatible generation only if the user supplies a key;
    never infer live compatibility from host fakes.
-3. Resolve the AGP/`file_picker` Kotlin build compatibility in a separate code
-   task if desired; Task 8 intentionally left production files unchanged.
-4. Keep Sprint 4 not started until explicitly scheduled. Push only if wanted.
+3. Keep Sprint 4 not started until explicitly scheduled. Push only if wanted.
 
 ## Environment notes
 
@@ -93,10 +91,22 @@ the other assistant has edited it.
   (`adb-9eb0028f-52LqU1 (3)._adb-tls-connect._tcp`).
 - Standard checks: `flutter analyze`, `flutter test`; use `flutter run --profile`
   for performance work (debug/JIT is not representative).
-- Current PDF/AI profile build workaround: append `-P android.builtInKotlin=true`
-  to `flutter build apk`; do not treat this as device verification.
+- Built-in Kotlin is permanently enabled in `android/gradle.properties`; use the
+  standard `flutter build apk --profile --target-platform android-arm64` command
+  with no `-P` override. A successful APK build is not device verification.
 
 ## Handoff log (newest first)
+
+### 2026-11-17 01:50 HKT — Kimi Code CLI (Android build compatibility fix)
+
+- Changed only `android.builtInKotlin` to `true` in
+  `android/gradle.properties`; `android.newDsl=false` remains unchanged.
+- Exact standard command `/c/Projects/flutter_sdk/flutter/bin/flutter build apk
+  --profile --target-platform android-arm64` passed without a `-P` override and
+  built the 40.3 MB arm64 APK. `flutter analyze` found no issues (4.8s);
+  `flutter test` passed **75/75**.
+- Restored only this run's line-ending-only Linux/Windows generated registrant
+  header changes. Device checks and live external API verification remain unrun.
 
 ### 2026-11-17 01:45 HKT — Kimi Code CLI (Sprint 3 PDF/AI reporting)
 

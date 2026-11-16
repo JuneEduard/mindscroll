@@ -7,6 +7,25 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Android built-in Kotlin compatibility fixed (17 Nov)
+
+- **Permanent build fix:** `android/gradle.properties` now sets
+  `android.builtInKotlin=true`; `android.newDsl=false` remains unchanged. This
+  restores Kotlin compilation for `file_picker` without a command-line override.
+- **Standard Android build:** the exact command
+  `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
+  — **PASS / exit 0**, with no `-P` override. Output: `√ Built
+  build\app\outputs\flutter-apk\app-profile.apk (40.3MB)` (42,279,161 bytes).
+- **Host gate after the configuration change:**
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` — **PASS / exit 0**,
+    `No issues found! (ran in 4.8s)`.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **PASS / exit 0**,
+    `00:28 +75: All tests passed!` (**75/75 tests**).
+- **Android 15 device verification: not run.** APK installation and all native
+  PDF/AI device checks remain unverified.
+- **Live external API verification: not run (no user credentials supplied)**.
+  Host fakes do not establish live DeepSeek compatibility.
+
 ## Sprint 3 implementation complete — PDF/AI host verification (17 Nov)
 
 - **Implementation:** the deferred PDF/AI scope is implemented through
@@ -23,16 +42,14 @@
     — **PASS**, 34 files, 0 changes.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` — **PASS**, no issues.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **PASS**, **75/75 tests**.
-- **Android profile build:** the brief command
-  `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
-  failed because generated Java registration could not find `FilePickerPlugin`.
-  Investigation found the Kotlin source in `file_picker 11.0.3`, but no Kotlin
-  compile task under the checked-in `android.builtInKotlin=false` AGP 9
-  compatibility setting. A one-off, no-source-change build with
-  `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64 -P android.builtInKotlin=true`
-  succeeded: `build/app/outputs/flutter-apk/app-profile.apk`, **40.3 MB**
-  (42,279,161 bytes). The underlying build-setting/plugin compatibility concern
-  remains documented rather than changing production code in Task 8.
+- **Android profile build:** the original Task 8 brief command failed because
+  generated Java registration could not find `FilePickerPlugin`. Investigation
+  found the Kotlin source in `file_picker 11.0.3`, but no Kotlin compile task
+  under `android.builtInKotlin=false`. A one-off command-line override confirmed
+  the root cause. The permanent follow-up now sets `android.builtInKotlin=true`
+  in `android/gradle.properties` and retains `android.newDsl=false`; the exact
+  standard build command passes with no `-P` override and produces
+  `build/app/outputs/flutter-apk/app-profile.apk`, **40.3 MB** (42,279,161 bytes).
 - **Android 15 device verification: not run.** The documented target is model
   `2201122G`, wireless ADB ID
   `adb-9eb0028f-52LqU1 (3)._adb-tls-connect._tcp`. `adb devices -l` and
@@ -435,6 +452,10 @@ avoids redesigning unrelated screens.
   Followed the agreed **barebones-first** strategy: existing theme and Material
   components, no unrelated visual redesign, and a later Figma pass limited to
   presentation rather than behavior.
+- Resolved the confirmed Android build compatibility issue by changing only
+  `android.builtInKotlin` to `true`, retaining `android.newDsl=false`. Verified
+  the exact standard profile build with no override, clean analysis and all 75
+  tests; device and live external API checks remained unrun.
 - Performed Task 8 verification and documentation only, with no production-code
   changes. Diagnosed the profile-build failure as AGP/Kotlin compatibility that
   omitted `file_picker` Kotlin compilation, verified a one-command built-in

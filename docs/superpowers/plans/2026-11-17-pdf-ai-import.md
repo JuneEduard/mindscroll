@@ -906,10 +906,11 @@ git commit -m "PDF: import AI-generated quizzes after review"
 Run: `/c/Projects/flutter_sdk/flutter/bin/flutter build apk --profile --target-platform android-arm64`
 Expected: `Built build/app/outputs/flutter-apk/app-profile.apk`.
 
-Actual: the unmodified command failed because `file_picker` Kotlin was not
-compiled with the checked-in AGP compatibility setting. Re-running with the
-one-off `-P android.builtInKotlin=true` project argument built the 40.3 MB APK
-successfully without changing production code.
+Actual: the original unmodified command failed because `file_picker` Kotlin was
+not compiled with `android.builtInKotlin=false`. The permanent follow-up fix
+sets `android.builtInKotlin=true` in `android/gradle.properties` while retaining
+`android.newDsl=false`. Re-running the exact standard command above with no
+`-P` override passed and built the 40.3 MB APK successfully.
 
 - [ ] **Step 2: Verify on the Android 15 device**
 
