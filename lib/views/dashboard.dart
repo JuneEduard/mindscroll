@@ -12,6 +12,7 @@ import 'ai_settings_screen.dart';
 import 'create_sheet.dart';
 import 'folder_detail.dart';
 import 'notes_screen.dart';
+import 'pdf_import_screen.dart';
 import 'reel_quiz_feed.dart';
 import 'set_editor.dart';
 import 'study_set_card.dart';
@@ -221,6 +222,22 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
+  Future<void> _openPdfImport() async {
+    final title = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PdfImportScreen(
+          library: _library,
+          settingsStore: widget.settingsStore,
+          picker: widget.pdfPicker,
+          textService: widget.pdfTextService,
+          generator: widget.questionGenerator,
+        ),
+      ),
+    );
+    if (title != null && mounted) _showMessage('Study set created');
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -331,10 +348,11 @@ class _DashboardState extends State<Dashboard> {
           bottomNavigationBar: _BottomNavigation(
             selectedIndex: _selectedNavigationIndex,
             onSelected: (index) {
-              setState(() => _selectedNavigationIndex = index);
               if (index == 2) {
-                _showMessage('Import PDF selected');
+                _openPdfImport();
+                return;
               }
+              setState(() => _selectedNavigationIndex = index);
             },
           ),
         );

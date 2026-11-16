@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindscroll/controllers/library_controller.dart';
 import 'package:mindscroll/data/ai_settings_store.dart';
 import 'package:mindscroll/data/library_repository.dart';
 import 'package:mindscroll/models/ai_settings.dart';
+import 'package:mindscroll/models/question_draft.dart';
 import 'package:mindscroll/models/questions.dart';
+import 'package:mindscroll/services/pdf_picker.dart';
+import 'package:mindscroll/services/pdf_text_service.dart';
+import 'package:mindscroll/services/question_generator.dart';
 import 'package:mindscroll/theme/mindscroll_theme.dart';
 import 'package:mindscroll/views/ai_settings_screen.dart';
+import 'package:mindscroll/views/dashboard.dart';
+import 'package:mindscroll/views/pdf_import_screen.dart';
 import 'package:mindscroll/views/set_editor.dart';
 
 Future<void> pumpAiSettings(WidgetTester tester, AiSettingsStore store) async {
@@ -85,6 +93,144 @@ Future<void> addReviewedQuestion(WidgetTester tester) async {
   await tester.enterText(fields.at(5), 'Reviewed D');
   await tester.tap(find.text('Save'));
   await tester.pumpAndSettle();
+}
+
+typedef FakeGenerate = Future<List<QuestionDraft>> Function({
+  required AiSettings settings,
+  required String text,
+  required int count,
+});
+
+class FakePdfPicker implements PdfPicker {
+  FakePdfPicker(this.onPick);
+
+  final Future<PickedPdf?> Function() onPick;
+  int calls = 0;
+
+  @override
+  Future<PickedPdf?> pickPdf() {
+    calls++;
+    return onPick();
+  }
+}
+
+class FakePdfTextService implements PdfTextService {
+  FakePdfTextService(this.onExtract);
+
+  final Future<PreparedPdfText> Function(String path) onExtract;
+  final paths = <String>[];
+
+  @override
+  Future<PreparedPdfText> extract(String path) {
+    paths.add(path);
+    return onExtract(path);
+  }
+}
+
+class FakeQuestionGenerator implements QuestionGenerator {
+  FakeQuestionGenerator(this.onGenerate);
+
+  final FakeGenerate onGenerate;
+  int calls = 0;
+  String? lastText;
+  int? lastCount;
+
+  @override
+  Future<List<QuestionDraft>> generate({
+    required AiSettings settings,
+    required String text,
+    required int count,
+  }) {
+    calls++;
+    lastText = text;
+    lastCount = count;
+    return onGenerate(settings: settings, text: text, count: count);
+  }
+}
+
+class CountingLibraryController extends LibraryController {
+  CountingLibraryController({required super.repository});
+
+  int importCalls = 0;
+
+  @override
+  Future<StudySet> importStudySet(StudySet draft) {
+    importCalls++;
+    return super.importStudySet(draft);
+  }
+}
+
+Future<CountingLibraryController> makeImportLibrary({
+  bool withFolder = true,
+}) async {
+  final library = CountingLibraryController(
+    repository: InMemoryLibraryRepository(seed: false),
+  );
+  await library.load();
+  if (withFolder) await library.createFolder('COMP4521');
+  return library;
+}
+
+Future<InMemoryAiSettingsStore> configuredSettingsStore() async {
+  final store = InMemoryAiSettingsStore();
+  await store.save(const AiSettings(apiKey: 'test-key'));
+  return store;
+}
+
+List<QuestionDraft> importDrafts() => const [
+  QuestionDraft(
+    category: 'Mobile apps',
+    prompt: 'Which framework uses Dart?',
+    type: QuestionType.mcq,
+    options: ['Flutter', 'React Native', 'SwiftUI', 'Kotlin'],
+    correctIndex: 0,
+    explanation: 'Flutter applications are written in Dart.',
+  ),
+  QuestionDraft(
+    category: 'Mobile apps',
+    prompt: 'Flutter uses Dart.',
+    type: QuestionType.trueFalse,
+    options: ['True', 'False'],
+    correctIndex: 0,
+    explanation: '',
+  ),
+];
+
+Future<void> pumpImport(
+  WidgetTester tester, {
+  required LibraryController library,
+  required AiSettingsStore store,
+  required PdfPicker picker,
+  required PdfTextService textService,
+  required QuestionGenerator generator,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: mindScrollDarkTheme,
+      home: PdfImportScreen(
+        library: library,
+        settingsStore: store,
+        picker: picker,
+        textService: textService,
+        generator: generator,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> choosePdf(WidgetTester tester) async {
+  await tester.tap(find.text('Select PDF'));
+  await tester.pumpAndSettle();
+}
+
+Finder navigationSemantics(String label, bool selected) {
+  return find.byWidgetPredicate(
+    (widget) =>
+        widget is Semantics &&
+        widget.properties.label == label &&
+        widget.properties.selected == selected,
+  );
 }
 
 void main() {
@@ -315,6 +461,550 @@ void main() {
       expect(find.text('Discard draft changes?'), findsNothing);
       expect(harness.completed, isTrue);
       expect(harness.result, isNull);
+      expect(library.studySets, isEmpty);
+    });
+  });
+
+  importFlowTests();
+}
+
+FakeQuestionGenerator successfulGenerator() => FakeQuestionGenerator(
+  ({
+    required AiSettings settings,
+    required String text,
+    required int count,
+  }) async => importDrafts(),
+);
+
+FakeQuestionGenerator failingGenerator(String message) => FakeQuestionGenerator(
+  ({
+    required AiSettings settings,
+    required String text,
+    required int count,
+  }) async => throw QuestionGenerationException(message),
+);
+
+void importFlowTests() {
+  group('PDF import flow', () {
+    testWidgets('dashboard opens import route without selecting a third tab', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      final store = await configuredSettingsStore();
+      final picker = FakePdfPicker(() async => null);
+      final textService = FakePdfTextService(
+        (_) async => const PreparedPdfText('Text', false),
+      );
+      final generator = successfulGenerator();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: mindScrollDarkTheme,
+          home: Dashboard(
+            library: library,
+            settingsStore: store,
+            pdfPicker: picker,
+            pdfTextService: textService,
+            questionGenerator: generator,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(navigationSemantics('Home', true), findsOneWidget);
+      expect(navigationSemantics('Import PDF', false), findsOneWidget);
+
+      await tester.tap(find.text('Import PDF'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PdfImportScreen), findsOneWidget);
+      expect(find.text('Study set title'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      expect(navigationSemantics('Home', true), findsOneWidget);
+      expect(navigationSemantics('Import PDF', false), findsOneWidget);
+    });
+
+    testWidgets('selecting COMP4521 extracts text and derives editable title', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      final store = await configuredSettingsStore();
+      final picker = FakePdfPicker(
+        () async => const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+      );
+      final textService = FakePdfTextService(
+        (_) async => const PreparedPdfText('Course text', false),
+      );
+      await pumpImport(
+        tester,
+        library: library,
+        store: store,
+        picker: picker,
+        textService: textService,
+        generator: successfulGenerator(),
+      );
+
+      await choosePdf(tester);
+
+      expect(find.text('COMP4521.pdf'), findsOneWidget);
+      expect(textService.paths, ['/course.pdf']);
+      expect(find.text('PDF text ready'), findsOneWidget);
+      final fields = find.byType(TextField);
+      expect(
+        tester.widget<TextField>(fields.at(0)).controller!.text,
+        'COMP4521',
+      );
+      expect(tester.widget<TextField>(fields.at(1)).controller!.text, '10');
+
+      await tester.enterText(fields.at(0), 'Mobile application development');
+      expect(
+        tester.widget<TextField>(fields.at(0)).controller!.text,
+        'Mobile application development',
+      );
+      expect(library.studySets, isEmpty);
+    });
+
+    testWidgets('missing API key shows settings guidance and saves nothing', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      final generator = successfulGenerator();
+      await pumpImport(
+        tester,
+        library: library,
+        store: InMemoryAiSettingsStore(),
+        picker: FakePdfPicker(
+          () async =>
+              const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+        ),
+        textService: FakePdfTextService(
+          (_) async => const PreparedPdfText('Course text', false),
+        ),
+        generator: generator,
+      );
+      await choosePdf(tester);
+
+      await tester.tap(find.text('Generate questions'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('API key'), findsOneWidget);
+      expect(find.textContaining('AI Settings'), findsOneWidget);
+      expect(find.text('AI Settings'), findsOneWidget);
+      expect(generator.calls, 0);
+      expect(library.importCalls, 0);
+      expect(library.studySets, isEmpty);
+    });
+
+    testWidgets(
+      'review edits save exactly one PDF AI set and return dashboard',
+      (tester) async {
+        final library = await makeImportLibrary();
+        final store = await configuredSettingsStore();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: mindScrollDarkTheme,
+            home: Dashboard(
+              library: library,
+              settingsStore: store,
+              pdfPicker: FakePdfPicker(
+                () async =>
+                    const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+              ),
+              pdfTextService: FakePdfTextService(
+                (_) async => const PreparedPdfText('Course text', false),
+              ),
+              questionGenerator: successfulGenerator(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Import PDF'));
+        await tester.pumpAndSettle();
+        await choosePdf(tester);
+        await tester.enterText(
+          find.byType(TextField).first,
+          'COMP4521 reviewed set',
+        );
+
+        await tester.tap(find.text('Generate questions'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('AI draft'), findsOneWidget);
+        expect(library.studySets, isEmpty);
+        expect(library.importCalls, 0);
+
+        await tester.tap(find.byTooltip('Edit question').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'Edited during import review',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(library.studySets, isEmpty);
+
+        await tester.tap(find.text('Save set'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(Dashboard), findsOneWidget);
+        expect(find.text('Study set created'), findsOneWidget);
+        expect(find.text('COMP4521 reviewed set'), findsOneWidget);
+        expect(find.text('PDF (AI-Generated)'), findsOneWidget);
+        expect(library.importCalls, 1);
+        expect(library.studySets, hasLength(1));
+        final saved = library.studySets.single;
+        expect(saved.source, StudySetSource.pdfAi);
+        expect(saved.title, 'COMP4521 reviewed set');
+        expect(saved.questions.first.prompt, 'Edited during import review');
+        expect(
+          saved.questions.map((question) => question.id).toSet(),
+          hasLength(2),
+        );
+        final repository = library.repository as InMemoryLibraryRepository;
+        expect(repository.studySets.single.questions, hasLength(2));
+      },
+    );
+
+    testWidgets('cancelling clean draft review saves nothing', (tester) async {
+      final library = await makeImportLibrary();
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: FakePdfPicker(
+          () async =>
+              const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+        ),
+        textService: FakePdfTextService(
+          (_) async => const PreparedPdfText('Course text', false),
+        ),
+        generator: successfulGenerator(),
+      );
+      await choosePdf(tester);
+      await tester.tap(find.text('Generate questions'));
+      await tester.pumpAndSettle();
+      expect(find.text('AI draft'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PdfImportScreen), findsOneWidget);
+      expect(find.textContaining('No study set was saved'), findsOneWidget);
+      expect(library.importCalls, 0);
+      expect(library.studySets, isEmpty);
+    });
+
+    testWidgets('extraction failure is inline and persists nothing', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: FakePdfPicker(
+          () async =>
+              const PickedPdf(name: 'Scanned.pdf', path: '/scanned.pdf'),
+        ),
+        textService: FakePdfTextService(
+          (_) async => throw const PdfTextException(
+            'No embedded text found. Choose a text-based PDF.',
+          ),
+        ),
+        generator: successfulGenerator(),
+      );
+
+      await choosePdf(tester);
+
+      expect(find.textContaining('No embedded text found'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Generate questions'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(library.importCalls, 0);
+      expect(library.studySets, isEmpty);
+    });
+
+    testWidgets('generator failure is inline and persists nothing', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: FakePdfPicker(
+          () async =>
+              const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+        ),
+        textService: FakePdfTextService(
+          (_) async => const PreparedPdfText('Course text', false),
+        ),
+        generator: failingGenerator('AI request failed (503): unavailable'),
+      );
+      await choosePdf(tester);
+
+      await tester.tap(find.text('Generate questions'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('AI request failed (503)'), findsOneWidget);
+      expect(find.byType(SetEditorScreen), findsNothing);
+      expect(library.importCalls, 0);
+      expect(library.studySets, isEmpty);
+    });
+
+    testWidgets('invalid AI response is rejected without a partial set', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: FakePdfPicker(
+          () async =>
+              const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+        ),
+        textService: FakePdfTextService(
+          (_) async => const PreparedPdfText('Course text', false),
+        ),
+        generator: failingGenerator('AI returned the wrong question count'),
+      );
+      await choosePdf(tester);
+
+      await tester.tap(find.text('Generate questions'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AI returned the wrong question count'), findsOneWidget);
+      expect(find.byType(SetEditorScreen), findsNothing);
+      expect(library.importCalls, 0);
+      expect(library.studySets, isEmpty);
+    });
+
+    testWidgets('truncated extraction displays first-part notice', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: FakePdfPicker(
+          () async =>
+              const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+        ),
+        textService: FakePdfTextService(
+          (_) async => const PreparedPdfText('First section', true),
+        ),
+        generator: successfulGenerator(),
+      );
+
+      await choosePdf(tester);
+
+      expect(find.textContaining('Only the first part'), findsOneWidget);
+      expect(library.studySets, isEmpty);
+    });
+
+    testWidgets(
+      'empty folder library explains requirement and blocks generate',
+      (tester) async {
+        final library = await makeImportLibrary(withFolder: false);
+        await pumpImport(
+          tester,
+          library: library,
+          store: await configuredSettingsStore(),
+          picker: FakePdfPicker(
+            () async =>
+                const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+          ),
+          textService: FakePdfTextService(
+            (_) async => const PreparedPdfText('Course text', false),
+          ),
+          generator: successfulGenerator(),
+        );
+        await choosePdf(tester);
+
+        expect(find.text('Create a folder first'), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Generate questions'),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(library.studySets, isEmpty);
+      },
+    );
+
+    testWidgets('cancelled selection preserves previous file title and text', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      final results = <PickedPdf?>[
+        const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+        null,
+      ];
+      var pickIndex = 0;
+      final picker = FakePdfPicker(() async => results[pickIndex++]);
+      final textService = FakePdfTextService(
+        (_) async => const PreparedPdfText('Original prepared text', false),
+      );
+      final generator = successfulGenerator();
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: picker,
+        textService: textService,
+        generator: generator,
+      );
+      await choosePdf(tester);
+      await tester.enterText(find.byType(TextField).first, 'Keep this title');
+
+      await choosePdf(tester);
+
+      expect(picker.calls, 2);
+      expect(textService.paths, ['/course.pdf']);
+      expect(find.text('COMP4521.pdf'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Keep this title',
+      );
+
+      await tester.tap(find.text('Generate questions'));
+      await tester.pumpAndSettle();
+      expect(generator.lastText, 'Original prepared text');
+      expect(library.studySets, isEmpty);
+    });
+
+    testWidgets(
+      'replacement PDF replaces text without overwriting custom title',
+      (tester) async {
+        final library = await makeImportLibrary();
+        final results = <PickedPdf>[
+          const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+          const PickedPdf(name: 'New.pdf', path: '/new.pdf'),
+        ];
+        var pickIndex = 0;
+        final picker = FakePdfPicker(() async => results[pickIndex++]);
+        final textService = FakePdfTextService(
+          (path) async => PreparedPdfText('Text from $path', false),
+        );
+        final generator = successfulGenerator();
+        await pumpImport(
+          tester,
+          library: library,
+          store: await configuredSettingsStore(),
+          picker: picker,
+          textService: textService,
+          generator: generator,
+        );
+        await choosePdf(tester);
+        await tester.enterText(find.byType(TextField).first, 'Keep this title');
+
+        await choosePdf(tester);
+
+        expect(find.text('New.pdf'), findsOneWidget);
+        expect(textService.paths, ['/course.pdf', '/new.pdf']);
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).first)
+              .controller!
+              .text,
+          'Keep this title',
+        );
+
+        await tester.tap(find.text('Generate questions'));
+        await tester.pumpAndSettle();
+        expect(generator.lastText, 'Text from /new.pdf');
+        expect(library.studySets, isEmpty);
+      },
+    );
+
+    testWidgets('busy states prevent concurrent extraction and generation', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      final extraction = Completer<PreparedPdfText>();
+      final generation = Completer<List<QuestionDraft>>();
+      final picker = FakePdfPicker(
+        () async => const PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+      );
+      final textService = FakePdfTextService((_) => extraction.future);
+      final generator = FakeQuestionGenerator(
+        ({
+          required AiSettings settings,
+          required String text,
+          required int count,
+        }) => generation.future,
+      );
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: picker,
+        textService: textService,
+        generator: generator,
+      );
+
+      await tester.tap(find.text('Select PDF'));
+      await tester.pump();
+
+      expect(textService.paths, ['/course.pdf']);
+      expect(find.textContaining('Extracting PDF'), findsOneWidget);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Select PDF'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).enabled,
+        isFalse,
+      );
+      await tester.tap(find.text('Select PDF'));
+      expect(picker.calls, 1);
+
+      extraction.complete(const PreparedPdfText('Course text', false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Generate questions'));
+      await tester.pump();
+
+      expect(generator.calls, 1);
+      expect(find.textContaining('Generating questions'), findsOneWidget);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Select PDF'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Generate questions'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Generate questions'));
+      expect(generator.calls, 1);
+
+      generation.complete(importDrafts());
+      await tester.pumpAndSettle();
+
+      expect(find.text('AI draft'), findsOneWidget);
+      expect(library.importCalls, 0);
       expect(library.studySets, isEmpty);
     });
   });
