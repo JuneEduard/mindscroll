@@ -44,19 +44,20 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-17 10:51 HKT (UTC+8) by Kimi Code CLI
+- **Last updated:** 2026-11-17 11:12 HKT (UTC+8) by Kimi Code CLI
 - **Branch / HEAD:** `feature/pdf-ai-import` — implementation, reporting, the
   Android built-in Kotlin compatibility fix, and final-review hardening. Not
   pushed.
 - **Working tree:** clean after the final-review fix commit; no temporary
   verification artifacts remain.
-- **Verification (2026-11-17 10:51 HKT):**
-  - Focused AI settings/generator/widget tests — **40/40 passing**;
-    `flutter analyze` — no issues (6.6s); `flutter test` — **83/83 passing**.
+- **Verification (2026-11-17 11:12 HKT):**
+  - Independent final rerun: Dart format — 34 files, 0 changes;
+    `flutter analyze` — no issues; `flutter test` — **83/83 passing**.
   - `android.builtInKotlin=true` is enabled permanently in
     `android/gradle.properties`; `android.newDsl=false` remains unchanged. The
     exact standard arm64 profile build passes without a `-P` override and
-    produces `build/app/outputs/flutter-apk/app-profile.apk` (40.3 MB).
+    produces `build/app/outputs/flutter-apk/app-profile.apk` (**50.9 MB**,
+    53,424,386 bytes).
   - Android 15 device checks not run: no wireless ADB device or mDNS service was
     reachable. Live external API verification not run (no user credentials
     supplied).
@@ -100,6 +101,16 @@ the other assistant has edited it.
   with no `-P` override. A successful APK build is not device verification.
 
 ## Handoff log (newest first)
+
+### 2026-11-17 11:12 HKT — Kimi Code CLI (independent final verification)
+
+- Final whole-branch review reported **READY TO MERGE** after the HTTPS,
+  cancellation and settings-lifecycle fixes; no Critical/Important findings.
+- Independently reran format (34 files, 0 changes), `flutter analyze` (0 issues),
+  `flutter test` (**83/83**) and the exact standard arm64 profile build with no
+  override. The fresh APK is **50.9 MB** (53,424,386 bytes).
+- Restored only line-ending-only generated header artifacts. Device and live
+  external API checks remain unrun. No push.
 
 ### 2026-11-17 10:51 HKT — Kimi Code CLI (final-review hardening)
 

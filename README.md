@@ -184,7 +184,7 @@ and notes behavior. For PDF/AI, built-in Kotlin is now enabled permanently with
 `android.builtInKotlin=true` in `android/gradle.properties`;
 `android.newDsl=false` remains unchanged. The exact standard command
 `flutter build apk --profile --target-platform android-arm64` passes without a
-`-P` override and builds the 40.3 MB arm64 profile APK. The documented Android
+`-P` override and builds the 50.9 MB arm64 profile APK (53,424,386 bytes). The documented Android
 15 wireless device was unreachable, so APK installation, secure-settings
 restart persistence, native PDF selection/extraction, fake-endpoint review/save,
 source badge, force-stop/relaunch persistence, and scanned-PDF behavior remain

@@ -32,6 +32,11 @@
     `No issues found! (ran in 6.6s)`.
   - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **PASS / exit 0**,
     `00:49 +83: All tests passed!` (**83/83 tests**).
+- **Independent final rerun:** the controller repeated format, analyze and all
+  **83/83 tests** successfully on `f3d8840`, then ran the exact standard arm64
+  profile build without overrides. It passed and produced a **50.9 MB** APK
+  (53,424,386 bytes). Earlier 40.3 MB entries remain the historical pre-rerun
+  build evidence.
 - Device and live external API verification remain unrun; host fakes do not prove
   native HTTPS mock interoperability or live DeepSeek compatibility.
 
