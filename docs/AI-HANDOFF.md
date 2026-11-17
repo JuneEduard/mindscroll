@@ -44,20 +44,18 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-17 11:12 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `feature/pdf-ai-import` — implementation, reporting, the
-  Android built-in Kotlin compatibility fix, and final-review hardening. Not
-  pushed.
-- **Working tree:** clean after the final-review fix commit; no temporary
-  verification artifacts remain.
-- **Verification (2026-11-17 11:12 HKT):**
-  - Independent final rerun: Dart format — 34 files, 0 changes;
-    `flutter analyze` — no issues; `flutter test` — **83/83 passing**.
+- **Last updated:** 2026-11-17 11:19 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `master` — PDF/AI feature merged locally through `e5b6a19`;
+  not pushed. Feature worktree and branch removed after merged-result checks.
+- **Working tree:** clean; no temporary verification artifacts remain.
+- **Verification (2026-11-17 11:19 HKT, merged master):**
+  - Dart format — 34 files, 0 changes; `flutter analyze` — no issues;
+    `flutter test` — **83/83 passing**.
   - `android.builtInKotlin=true` is enabled permanently in
     `android/gradle.properties`; `android.newDsl=false` remains unchanged. The
     exact standard arm64 profile build passes without a `-P` override and
-    produces `build/app/outputs/flutter-apk/app-profile.apk` (**50.9 MB**,
-    53,424,386 bytes).
+    produces `build/app/outputs/flutter-apk/app-profile.apk` (**41.1 MB**,
+    43,081,094 bytes).
   - Android 15 device checks not run: no wireless ADB device or mDNS service was
     reachable. Live external API verification not run (no user credentials
     supplied).
@@ -101,6 +99,17 @@ the other assistant has edited it.
   with no `-P` override. A successful APK build is not device verification.
 
 ## Handoff log (newest first)
+
+### 2026-11-17 11:19 HKT — Kimi Code CLI (merged to master)
+
+- Fast-forwarded local `master` through `e5b6a19`; `git pull --ff-only` reported
+  already up to date. No push.
+- On merged `master`: Dart format 34 files/0 changes, `flutter analyze` clean,
+  `flutter test` **83/83**, and the exact standard arm64 profile build passed
+  without overrides, producing a **41.1 MB** APK (43,081,094 bytes).
+- Removed the feature worktree/branch after verification. A Windows long-path
+  cleanup error was resolved with normal `flutter clean` before directory removal.
+- Device and live external API checks remain unrun; see Next steps.
 
 ### 2026-11-17 11:12 HKT — Kimi Code CLI (independent final verification)
 

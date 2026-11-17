@@ -7,6 +7,21 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Sprint 3 PDF/AI merged to master (17 Nov)
+
+- Fast-forwarded local `master` from `83d2b71` through `e5b6a19` after the final
+  whole-branch review reported READY TO MERGE with no Critical/Important issues.
+- Verified the merged deliverable itself: Dart format — 34 files, 0 changes;
+  `flutter analyze` — no issues; `flutter test` — **83/83 passing**. The exact
+  standard arm64 profile build passed without overrides and produced
+  `build/app/outputs/flutter-apk/app-profile.apk`, **41.1 MB** (43,081,094 bytes).
+- Removed the feature worktree and branch after verification. Windows initially
+  reported a long-path deletion error; the project's normal `flutter clean`
+  removed generated deep paths, after which cleanup succeeded. No source or user
+  data was deleted by cleanup. No push was performed.
+- Native Android/PDF/HTTPS-mock checks and live DeepSeek interoperability remain
+  explicitly unverified because no device or user API credentials were available.
+
 ## Final review hardening — HTTPS, cancellation and settings lifecycle (17 Nov)
 
 - **HTTPS-only contract:** `AiSettings` now accepts only absolute HTTPS URIs with
