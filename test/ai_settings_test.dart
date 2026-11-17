@@ -10,18 +10,35 @@ void main() {
     expect(settings.model, 'deepseek-chat');
   });
 
-  test('validation requires key, endpoint, model and absolute HTTP URI', () {
-    expect(const AiSettings().validationError, contains('API key'));
-    expect(
-      const AiSettings(apiKey: 'k', endpoint: 'not a uri').validationError,
-      contains('HTTP'),
-    );
-    expect(
-      const AiSettings(apiKey: 'k', model: ' ').validationError,
-      contains('model'),
-    );
-    expect(const AiSettings(apiKey: 'k').validationError, isNull);
-  });
+  test(
+    'validation requires key, model and an absolute HTTPS URI with a host',
+    () {
+      expect(const AiSettings().validationError, contains('API key'));
+      expect(
+        const AiSettings(apiKey: 'k', endpoint: 'not a uri').validationError,
+        contains('HTTPS'),
+      );
+      expect(
+        const AiSettings(
+          apiKey: 'k',
+          endpoint: 'http://example.com/chat/completions',
+        ).validationError,
+        'Enter an absolute HTTPS endpoint',
+      );
+      expect(
+        const AiSettings(
+          apiKey: 'k',
+          endpoint: 'https:///path',
+        ).validationError,
+        'Enter an absolute HTTPS endpoint',
+      );
+      expect(
+        const AiSettings(apiKey: 'k', model: ' ').validationError,
+        contains('model'),
+      );
+      expect(const AiSettings(apiKey: 'k').validationError, isNull);
+    },
+  );
 
   test(
     'store round-trips settings and clearing preserves endpoint/model',

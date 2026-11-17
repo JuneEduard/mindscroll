@@ -27,6 +27,63 @@ Future<void> pumpAiSettings(WidgetTester tester, AiSettingsStore store) async {
   await tester.pumpAndSettle();
 }
 
+class ControlledAiSettingsStore implements AiSettingsStore {
+  final loadResult = Completer<AiSettings>();
+  final saveResult = Completer<void>();
+  final clearResult = Completer<void>();
+  int saveCalls = 0;
+  int clearCalls = 0;
+  AiSettings? savedSettings;
+
+  @override
+  Future<AiSettings> load() => loadResult.future;
+
+  @override
+  Future<void> save(AiSettings settings) {
+    saveCalls++;
+    savedSettings = settings;
+    return saveResult.future;
+  }
+
+  @override
+  Future<void> clearApiKey() {
+    clearCalls++;
+    return clearResult.future;
+  }
+}
+
+class FailingAiSettingsStore implements AiSettingsStore {
+  FailingAiSettingsStore({
+    this.failLoad = false,
+    this.failSave = false,
+    this.failClear = false,
+  });
+
+  final bool failLoad;
+  final bool failSave;
+  final bool failClear;
+
+  @override
+  Future<AiSettings> load() async {
+    if (failLoad) throw StateError('storage load details');
+    return const AiSettings(
+      apiKey: 'secret-key',
+      endpoint: 'https://example.com/chat/completions',
+      model: 'custom-model',
+    );
+  }
+
+  @override
+  Future<void> save(AiSettings settings) async {
+    if (failSave) throw StateError('storage save details');
+  }
+
+  @override
+  Future<void> clearApiKey() async {
+    if (failClear) throw StateError('storage clear details');
+  }
+}
+
 const generatedQuestion = Question(
   id: 'generated-1',
   category: 'Biology',
@@ -314,6 +371,175 @@ void main() {
       expect(find.text('custom-model'), findsOneWidget);
       expect(find.text('API key cleared'), findsOneWidget);
     });
+
+    testWidgets('initial load disables controls and does not overwrite input', (
+      tester,
+    ) async {
+      final store = ControlledAiSettingsStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: mindScrollDarkTheme,
+          home: AiSettingsScreen(store: store),
+        ),
+      );
+      await tester.pump();
+      final fields = find.byType(TextField);
+
+      expect(tester.widget<TextField>(fields.at(0)).enabled, isFalse);
+      expect(tester.widget<TextField>(fields.at(1)).enabled, isFalse);
+      expect(tester.widget<TextField>(fields.at(2)).enabled, isFalse);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save settings'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Clear API key'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      tester.widget<TextField>(fields.at(0)).controller!.text =
+          'typed-before-load';
+      await tester.pump();
+      store.loadResult.complete(
+        const AiSettings(
+          apiKey: 'stored-key',
+          endpoint: 'https://stored.example.com/chat/completions',
+          model: 'stored-model',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextField>(fields.at(0)).controller!.text,
+        'typed-before-load',
+      );
+      expect(tester.widget<TextField>(fields.at(0)).enabled, isTrue);
+    });
+
+    testWidgets('save is serialized and blocks clear until it completes', (
+      tester,
+    ) async {
+      final store = ControlledAiSettingsStore();
+      store.loadResult.complete(const AiSettings(apiKey: 'secret-key'));
+      await pumpAiSettings(tester, store);
+
+      await tester.tap(find.text('Save settings'));
+      await tester.pump();
+      await tester.tap(find.text('Save settings'));
+      await tester.tap(find.text('Clear API key'));
+      await tester.pump();
+
+      expect(store.saveCalls, 1);
+      expect(store.clearCalls, 0);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save settings'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Clear API key'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      store.saveResult.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Settings saved'), findsOneWidget);
+    });
+
+    testWidgets('clear is serialized and changes only the key on success', (
+      tester,
+    ) async {
+      final store = ControlledAiSettingsStore();
+      store.loadResult.complete(
+        const AiSettings(
+          apiKey: 'secret-key',
+          endpoint: 'https://example.com/chat/completions',
+          model: 'custom-model',
+        ),
+      );
+      await pumpAiSettings(tester, store);
+
+      await tester.tap(find.text('Clear API key'));
+      await tester.pump();
+      await tester.tap(find.text('Clear API key'));
+      await tester.tap(find.text('Save settings'));
+      await tester.pump();
+
+      expect(store.clearCalls, 1);
+      expect(store.saveCalls, 0);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'secret-key',
+      );
+
+      store.clearResult.complete();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        isEmpty,
+      );
+      expect(find.text('https://example.com/chat/completions'), findsOneWidget);
+      expect(find.text('custom-model'), findsOneWidget);
+      expect(find.text('API key cleared'), findsOneWidget);
+    });
+
+    testWidgets('load failure shows controlled feedback', (tester) async {
+      await pumpAiSettings(tester, FailingAiSettingsStore(failLoad: true));
+
+      expect(
+        find.text('Could not load settings. Reopen AI Settings and try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('storage load details'), findsNothing);
+    });
+
+    testWidgets('save failure shows controlled feedback', (tester) async {
+      await pumpAiSettings(tester, FailingAiSettingsStore(failSave: true));
+
+      await tester.tap(find.text('Save settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not save settings. Try again.'), findsOneWidget);
+      expect(find.textContaining('storage save details'), findsNothing);
+    });
+
+    testWidgets(
+      'clear failure preserves the key and shows controlled feedback',
+      (tester) async {
+        await pumpAiSettings(tester, FailingAiSettingsStore(failClear: true));
+
+        await tester.tap(find.text('Clear API key'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).first)
+              .controller!
+              .text,
+          'secret-key',
+        );
+        expect(
+          find.text('Could not clear API key. Try again.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('storage clear details'), findsNothing);
+      },
+    );
   });
 
   group('AI draft set editor', () {

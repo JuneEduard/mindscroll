@@ -29,7 +29,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 75/75 passing), so any later failure is clearly
+   `flutter test` (currently 83/83 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -44,14 +44,15 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-17 01:50 HKT (UTC+8) by Kimi Code CLI
-- **Branch / HEAD:** `feature/pdf-ai-import` — implementation through `ba84af5`,
-  Task 8 documentation, and the Android built-in Kotlin compatibility fix. Not
+- **Last updated:** 2026-11-17 10:51 HKT (UTC+8) by Kimi Code CLI
+- **Branch / HEAD:** `feature/pdf-ai-import` — implementation, reporting, the
+  Android built-in Kotlin compatibility fix, and final-review hardening. Not
   pushed.
-- **Working tree:** clean after the Android compatibility fix and documentation
-  commit; no temporary verification artifacts remain.
-- **Verification (2026-11-17 01:50 HKT):**
-  - `flutter analyze` — no issues (4.8s); `flutter test` — **75/75 passing**.
+- **Working tree:** clean after the final-review fix commit; no temporary
+  verification artifacts remain.
+- **Verification (2026-11-17 10:51 HKT):**
+  - Focused AI settings/generator/widget tests — **40/40 passing**;
+    `flutter analyze` — no issues (6.6s); `flutter test` — **83/83 passing**.
   - `android.builtInKotlin=true` is enabled permanently in
     `android/gradle.properties`; `android.newDsl=false` remains unchanged. The
     exact standard arm64 profile build passes without a `-P` override and
@@ -67,8 +68,11 @@ the other assistant has edited it.
 
 - PDF/AI settings, extraction, strict mixed-question generation, in-memory draft
   review, one transactional save and the existing source badge are implemented.
-  SQLite remains **schema v4**; settings use `flutter_secure_storage`.
-- Device verification still needs a real text PDF and deterministic local/mock
+  Settings accept only absolute HTTPS URIs with a host; initial loading and
+  save/clear are guarded with controlled storage-failure feedback. HTTP timeout
+  now cancels and drains active transport work before retry. SQLite remains
+  **schema v4**; settings use `flutter_secure_storage`.
+- Device verification still needs a real text PDF and deterministic HTTPS mock
   endpoint: settings restart persistence, native selection/extraction,
   truncation, mixed draft edit/delete, one save, badge, force-stop/relaunch and
   empty/scanned behavior.
@@ -96,6 +100,19 @@ the other assistant has edited it.
   with no `-P` override. A successful APK build is not device verification.
 
 ## Handoff log (newest first)
+
+### 2026-11-17 10:51 HKT — Kimi Code CLI (final-review hardening)
+
+- Enforced HTTPS-only endpoints without enabling cleartext platform traffic;
+  future device mock verification must use HTTPS.
+- Added per-request `HttpClient` tracking and awaited timeout cancellation;
+  the production timeout remains 60 seconds and the delayed regression test
+  proves a retry does not overlap the cancelled request.
+- Guarded AI Settings initial loading and save/clear races, preserved obscuring,
+  disposal and clear-only-key behavior, and added controlled failure feedback.
+- Red/green focused evidence was captured; final focused tests passed **40/40**,
+  Dart format checked 34 files with 0 changes, `flutter analyze` found no issues,
+  and the full suite passed **83/83**. Device and live API checks remain unrun.
 
 ### 2026-11-17 01:50 HKT — Kimi Code CLI (Android build compatibility fix)
 

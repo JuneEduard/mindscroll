@@ -7,8 +7,40 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Final review hardening — HTTPS, cancellation and settings lifecycle (17 Nov)
+
+- **HTTPS-only contract:** `AiSettings` now accepts only absolute HTTPS URIs with
+  a host. No Android/iOS cleartext traffic setting was enabled. Future device
+  end-to-end mock verification will use an HTTPS endpoint.
+- **Real timeout cancellation:** `DartIoHttpTransport` owns and tracks an
+  `HttpClient` per request. On timeout, the generator aborts/closes active work
+  and awaits its termination before surfacing an error, preventing retry overlap.
+  Production remains fixed at a 60-second default; tests inject a shorter timeout.
+- **AI Settings lifecycle:** fields and Save/Clear are disabled during initial
+  loading and mutations, input revisions prevent stale loads from overwriting
+  edits, save/clear are serialized, and load/save/clear failures show controlled
+  feedback. Controller disposal, key obscuring and clear-only-key behavior remain.
+- **Red/green evidence:** the HTTPS test failed because HTTP validated; the
+  timeout test failed because the injectable timeout/default were absent; all six
+  settings race/failure tests failed on the original screen. A gated delayed
+  cancellation test also failed when `await` was temporarily removed, then passed
+  with it restored. After the fixes, the combined focused command passed **40/40**.
+- **Final host gate:**
+  - `/c/Projects/flutter_sdk/flutter/bin/dart format --output=none --set-exit-if-changed lib test`
+    — **PASS / exit 0**, `Formatted 34 files (0 changed) in 0.29 seconds.`
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter analyze` — **PASS / exit 0**,
+    `No issues found! (ran in 6.6s)`.
+  - `/c/Projects/flutter_sdk/flutter/bin/flutter test` — **PASS / exit 0**,
+    `00:49 +83: All tests passed!` (**83/83 tests**).
+- Device and live external API verification remain unrun; host fakes do not prove
+  native HTTPS mock interoperability or live DeepSeek compatibility.
+
 ## Android built-in Kotlin compatibility fixed (17 Nov)
 
+- **Commit boundary:** `f21ad80` (`Docs: complete Sprint 3 PDF and AI import`)
+  was the initial documentation-only commit. Follow-up `7261f08` (`Android:
+  enable built-in Kotlin for PDF plugins`) made the Gradle-only production fix
+  in `android/gradle.properties` and refreshed the related status documents.
 - **Permanent build fix:** `android/gradle.properties` now sets
   `android.builtInKotlin=true`; `android.newDsl=false` remains unchanged. This
   restores Kotlin compilation for `file_picker` without a command-line override.
@@ -55,7 +87,7 @@
   `adb-9eb0028f-52LqU1 (3)._adb-tls-connect._tcp`. `adb devices -l` and
   `adb mdns services` returned no devices/services; `adb connect` reported that
   the documented mDNS host could not be resolved. Therefore the APK was not
-  installed and no real-PDF or deterministic local/mock-endpoint device run was
+  installed and no real-PDF or deterministic HTTPS-mock-endpoint device run was
   possible. Secure-settings restart persistence, native picker/extraction,
   truncation display, mixed draft edit/delete, single transactional save, source
   badge, force-stop/relaunch persistence, and empty/scanned PDF behavior all
@@ -441,6 +473,10 @@ avoids redesigning unrelated screens.
 ### Sprint 3 (11 Nov – 17 Nov)
 
 **Kimi Code CLI (AI coding assistant)**
+- Completed the final-review hardening wave test-first: HTTPS-only validation,
+  awaited active-request cancellation with retry coverage, and guarded AI
+  Settings loading/save/clear with delayed-store and failure tests. Updated the
+  approved spec, README, handoff and Task 8 notes; final host suite is **83/83**.
 - Implemented the approved PDF/AI design task-by-task with test-first focused
   suites: validated secure/in-memory settings stores, PDF selection and text
   preparation, DeepSeek-compatible transport and strict mixed-question parsing,
@@ -456,8 +492,8 @@ avoids redesigning unrelated screens.
   `android.builtInKotlin` to `true`, retaining `android.newDsl=false`. Verified
   the exact standard profile build with no override, clean analysis and all 75
   tests; device and live external API checks remained unrun.
-- Performed Task 8 verification and documentation only, with no production-code
-  changes. Diagnosed the profile-build failure as AGP/Kotlin compatibility that
+- Performed the initial Task 8 verification and documentation-only commit, with
+  no production-code changes in that commit. Diagnosed the profile-build failure as AGP/Kotlin compatibility that
   omitted `file_picker` Kotlin compilation, verified a one-command built-in
   Kotlin override, and built the 40.3 MB profile APK. Recorded the unavailable
   wireless device and absent live credentials explicitly; did not claim native

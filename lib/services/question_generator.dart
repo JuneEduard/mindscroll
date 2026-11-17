@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -27,6 +28,8 @@ abstract class AiHttpTransport {
     required Map<String, String> headers,
     required Map<String, Object?> body,
   });
+
+  Future<void> cancelActiveRequests();
 }
 
 abstract class QuestionGenerator {
@@ -37,10 +40,30 @@ abstract class QuestionGenerator {
   });
 }
 
-class DartIoHttpTransport implements AiHttpTransport {
-  DartIoHttpTransport({HttpClient? client}) : _client = client ?? HttpClient();
+class _ActiveHttpRequest {
+  _ActiveHttpRequest(this.client);
 
-  final HttpClient _client;
+  final HttpClient client;
+  final done = Completer<void>();
+  HttpClientRequest? request;
+  bool cancelled = false;
+
+  void cancel() {
+    cancelled = true;
+    try {
+      request?.abort();
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
+class DartIoHttpTransport implements AiHttpTransport {
+  DartIoHttpTransport({HttpClient Function()? clientFactory})
+    : _clientFactory = clientFactory ?? HttpClient.new;
+
+  final HttpClient Function() _clientFactory;
+  final _activeRequests = <_ActiveHttpRequest>{};
 
   @override
   Future<AiHttpResponse> postJson({
@@ -48,21 +71,46 @@ class DartIoHttpTransport implements AiHttpTransport {
     required Map<String, String> headers,
     required Map<String, Object?> body,
   }) async {
-    final request = await _client.postUrl(uri);
-    headers.forEach(request.headers.set);
-    request.add(utf8.encode(jsonEncode(body)));
-    final response = await request.close();
-    return AiHttpResponse(
-      response.statusCode,
-      await response.transform(utf8.decoder).join(),
-    );
+    final active = _ActiveHttpRequest(_clientFactory());
+    _activeRequests.add(active);
+    try {
+      final request = await active.client.postUrl(uri);
+      active.request = request;
+      if (active.cancelled) request.abort();
+      headers.forEach(request.headers.set);
+      request.add(utf8.encode(jsonEncode(body)));
+      final response = await request.close();
+      return AiHttpResponse(
+        response.statusCode,
+        await response.transform(utf8.decoder).join(),
+      );
+    } finally {
+      active.client.close(force: true);
+      _activeRequests.remove(active);
+      if (!active.done.isCompleted) active.done.complete();
+    }
+  }
+
+  @override
+  Future<void> cancelActiveRequests() async {
+    final requests = List<_ActiveHttpRequest>.from(_activeRequests);
+    for (final active in requests) {
+      active.cancel();
+    }
+    await Future.wait([for (final active in requests) active.done.future]);
   }
 }
 
 class DeepSeekQuestionGenerator implements QuestionGenerator {
-  DeepSeekQuestionGenerator({required this.transport});
+  DeepSeekQuestionGenerator({
+    required this.transport,
+    this.timeout = defaultTimeout,
+  });
+
+  static const defaultTimeout = Duration(seconds: 60);
 
   final AiHttpTransport transport;
+  final Duration timeout;
 
   @override
   Future<List<QuestionDraft>> generate({
@@ -95,7 +143,13 @@ class DeepSeekQuestionGenerator implements QuestionGenerator {
               ],
             },
           )
-          .timeout(const Duration(seconds: 60));
+          .timeout(
+            timeout,
+            onTimeout: () async {
+              await transport.cancelActiveRequests();
+              throw TimeoutException('AI request timed out', timeout);
+            },
+          );
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw QuestionGenerationException(
           'AI request failed (${response.statusCode}): ${response.body}',

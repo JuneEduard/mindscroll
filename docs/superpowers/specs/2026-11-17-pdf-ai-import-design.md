@@ -37,9 +37,11 @@ The dashboard gear opens an AI Settings screen containing:
 Save all three values locally through a small settings-store abstraction so
 widget and service tests can use an in-memory implementation. Settings survive
 restart. Saving validates that all three trimmed values are non-empty and that
-the endpoint is an absolute HTTP or HTTPS URI. Clearing the API key is supported
+the endpoint is an absolute HTTPS URI with a host. Clearing the API key is supported
 and makes generation unavailable until another key is entered. Endpoint and
-model retain their defaults when cleared.
+model retain their defaults when cleared. Fields and actions remain disabled
+until the initial load finishes, save/clear operations are serialized, stale
+loads do not overwrite input, and storage failures show controlled feedback.
 
 ## Import Screen and Flow
 
@@ -86,8 +88,9 @@ and malformed AI output with actionable inline messages or snackbars. Do not
 persist a set on any failure. API errors may expose the service's non-secret
 status/message but must not expose the authorization header or API key.
 
-Use a 60-second API timeout. A retry starts a new request; no partial response
-is saved.
+Use a 60-second API timeout. Timing out cancels the active HTTP transport work
+and waits for it to terminate before reporting failure, so a retry starts a new
+request without overlapping the timed-out request; no partial response is saved.
 
 ## AI Service and Validation
 
@@ -152,9 +155,12 @@ Avoid redesigning unrelated screens.
 
 Add focused tests for:
 
-- Settings defaults, validation, persistence through a fake store, and API-key
-  redaction behavior.
-- AI request payload and authorization through a fake HTTP transport.
+- Settings defaults, HTTPS-only validation, persistence through a fake store,
+  API-key redaction behavior, delayed initial loads, serialized mutations, and
+  controlled load/save/clear failure feedback.
+- AI request payload and authorization through a fake HTTP transport, plus a
+  delayed-transport regression proving timeout cancellation finishes before a
+  non-overlapping retry.
 - JSON parsing for MCQ, True/False, code-fenced content, invalid structures,
   wrong counts, bad answers, and mixed valid/invalid responses.
 - Whitespace normalization and the 60,000-character truncation policy.

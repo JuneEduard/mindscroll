@@ -17,30 +17,61 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   final _endpointController = TextEditingController();
   final _modelController = TextEditingController();
   bool _obscureApiKey = true;
+  bool _loading = true;
+  bool _busy = false;
+  int _inputRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    for (final controller in [
+      _apiKeyController,
+      _endpointController,
+      _modelController,
+    ]) {
+      controller.addListener(_recordInputChange);
+    }
     _loadSettings();
   }
 
+  void _recordInputChange() {
+    _inputRevision++;
+  }
+
   Future<void> _loadSettings() async {
-    final settings = await widget.store.load();
-    if (!mounted) return;
-    _apiKeyController.text = settings.apiKey;
-    _endpointController.text = settings.endpoint;
-    _modelController.text = settings.model;
+    final loadRevision = _inputRevision;
+    try {
+      final settings = await widget.store.load();
+      if (!mounted || loadRevision != _inputRevision) return;
+      _apiKeyController.text = settings.apiKey;
+      _endpointController.text = settings.endpoint;
+      _modelController.text = settings.model;
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage(
+        'Could not load settings. Reopen AI Settings and try again.',
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
   void dispose() {
-    _apiKeyController.dispose();
-    _endpointController.dispose();
-    _modelController.dispose();
+    for (final controller in [
+      _apiKeyController,
+      _endpointController,
+      _modelController,
+    ]) {
+      controller
+        ..removeListener(_recordInputChange)
+        ..dispose();
+    }
     super.dispose();
   }
 
   Future<void> _saveSettings() async {
+    if (_loading || _busy) return;
     final settings = AiSettings(
       apiKey: _apiKeyController.text,
       endpoint: _endpointController.text,
@@ -52,16 +83,33 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       return;
     }
 
-    await widget.store.save(settings);
-    if (!mounted) return;
-    _showMessage('Settings saved');
+    setState(() => _busy = true);
+    try {
+      await widget.store.save(settings);
+      if (!mounted) return;
+      _showMessage('Settings saved');
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Could not save settings. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _clearApiKey() async {
-    await widget.store.clearApiKey();
-    if (!mounted) return;
-    _apiKeyController.clear();
-    _showMessage('API key cleared');
+    if (_loading || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.store.clearApiKey();
+      if (!mounted) return;
+      _apiKeyController.clear();
+      _showMessage('API key cleared');
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Could not clear API key. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _showMessage(String message) {
@@ -73,6 +121,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final controlsEnabled = !_loading && !_busy;
     return Scaffold(
       appBar: AppBar(title: const Text('AI Settings')),
       body: ListView(
@@ -85,15 +134,18 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
           const SizedBox(height: 24),
           TextField(
             controller: _apiKeyController,
+            enabled: controlsEnabled,
             obscureText: _obscureApiKey,
             autocorrect: false,
             decoration: InputDecoration(
               labelText: 'API key',
               suffixIcon: IconButton(
                 tooltip: _obscureApiKey ? 'Show API key' : 'Hide API key',
-                onPressed: () {
-                  setState(() => _obscureApiKey = !_obscureApiKey);
-                },
+                onPressed: controlsEnabled
+                    ? () {
+                        setState(() => _obscureApiKey = !_obscureApiKey);
+                      }
+                    : null,
                 icon: Icon(
                   _obscureApiKey ? Icons.visibility : Icons.visibility_off,
                 ),
@@ -103,6 +155,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: _endpointController,
+            enabled: controlsEnabled,
             keyboardType: TextInputType.url,
             autocorrect: false,
             decoration: const InputDecoration(labelText: 'Endpoint'),
@@ -110,17 +163,18 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: _modelController,
+            enabled: controlsEnabled,
             autocorrect: false,
             decoration: const InputDecoration(labelText: 'Model'),
           ),
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: _saveSettings,
+            onPressed: controlsEnabled ? _saveSettings : null,
             child: const Text('Save settings'),
           ),
           const SizedBox(height: 12),
           OutlinedButton(
-            onPressed: _clearApiKey,
+            onPressed: controlsEnabled ? _clearApiKey : null,
             child: const Text('Clear API key'),
           ),
         ],

@@ -74,8 +74,8 @@ mechanisms), stays free, and adds AI-assisted question generation.
    is the default), bold/italic/heading/list/code formatting, word count and
    save status. Save updates the same note without leaving the editor; notes
    can be reopened, edited and deleted.
-5. **AI Settings** — locally persisted API key, DeepSeek-compatible endpoint
-   and model, with validation, show/hide key and Clear API key actions.
+5. **AI Settings** — locally persisted API key, HTTPS-only DeepSeek-compatible
+   endpoint and model, with validation, show/hide key and Clear API key actions.
 6. **Import PDF** — selects a text-based PDF, extracts embedded text on device,
    visibly discloses truncation, and requests a mixed MCQ/True–False draft.
 7. **AI Draft Review** — add/edit/delete generated questions in memory, discard
@@ -172,11 +172,12 @@ flutter test
 ```
 
 Final Sprint 3 host gate (17 Nov): formatting changed **0 files**, analysis found
-**0 issues**, and **75/75 tests passed**. Coverage includes existing
+**0 issues**, and **83/83 tests passed**. Coverage includes existing
 dashboard/folder/set/question/reel/notes flows, SQLite round-trips and v1→v4
-migrations, AI settings and secure-store fakes, PDF normalization/truncation,
-strict mixed-question generation, isolated draft editing, failure/cancellation
-boundaries, and one transactional PDF/AI import.
+migrations, HTTPS-only AI settings validation and delayed/failing stores, PDF
+normalization/truncation, strict mixed-question generation, real timeout
+cancellation with non-overlapping retry, isolated draft editing,
+failure/cancellation boundaries, and one transactional PDF/AI import.
 
 The Android profile flow was previously checked on device for v3→v4 preservation
 and notes behavior. For PDF/AI, built-in Kotlin is now enabled permanently with
@@ -198,7 +199,7 @@ fakes do not prove DeepSeek interoperability.
 |---|---|---|---|
 | 28 Oct – 03 Nov | 1.1, 1.2 | Flutter UI & reel feed working and usable | ✅ Done |
 | 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | ✅ Done |
-| 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | ✅ Implementation + 75 host tests done; device/live API checks pending |
+| 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | ✅ Implementation + 83 host tests done; device/live API checks pending |
 | 18 Nov – 27 Nov | 4.2 | Streak tracker completed | 🔜 Not started |
 
 ## Generative AI Usage Acknowledgement

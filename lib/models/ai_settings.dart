@@ -20,9 +20,9 @@ class AiSettings {
     final uri = Uri.tryParse(endpoint.trim());
     if (uri == null ||
         !uri.isAbsolute ||
-        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.scheme != 'https' ||
         uri.host.isEmpty) {
-      return 'Enter an absolute HTTP or HTTPS endpoint';
+      return 'Enter an absolute HTTPS endpoint';
     }
     return null;
   }

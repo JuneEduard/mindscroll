@@ -13,7 +13,7 @@
 - Use on-device PDF extraction and direct DeepSeek-compatible API access; no backend, OCR, Syncfusion license, or additional HTTP/state-management package.
 - The first UI is barebones: existing Midnight Violet theme, Inter, Material controls, safe areas, and single-column layouts; no unrelated visual redesign.
 - API key, endpoint, and model persist locally through `flutter_secure_storage`; never log or expose the API key.
-- Default endpoint is `https://api.deepseek.com/chat/completions`; default model is `deepseek-chat`; API timeout is 60 seconds.
+- Default endpoint is `https://api.deepseek.com/chat/completions`; default model is `deepseek-chat`; endpoints must be absolute HTTPS URIs with a host; API timeout is 60 seconds.
 - Question count defaults to 10 and accepts 5 through 20; each response contains exactly the requested count and at least one MCQ and one True/False question.
 - Send at most 60,000 extracted characters and visibly disclose truncation.
 - Generated questions remain in memory until **Save set**; cancellation and all failures persist nothing.
@@ -81,11 +81,11 @@ void main() {
     expect(settings.model, 'deepseek-chat');
   });
 
-  test('validation requires key, endpoint, model and absolute HTTP URI', () {
+  test('validation requires key, endpoint, model and absolute HTTPS URI', () {
     expect(const AiSettings().validationError, contains('API key'));
     expect(
       const AiSettings(apiKey: 'k', endpoint: 'not a uri').validationError,
-      contains('HTTP'),
+      contains('HTTPS'),
     );
     expect(
       const AiSettings(apiKey: 'k', model: ' ').validationError,
@@ -141,8 +141,8 @@ class AiSettings {
     if (model.trim().isEmpty) return 'Enter a model';
     final uri = Uri.tryParse(endpoint.trim());
     if (uri == null || !uri.isAbsolute ||
-        !(uri.scheme == 'http' || uri.scheme == 'https') || uri.host.isEmpty) {
-      return 'Enter an absolute HTTP or HTTPS endpoint';
+        uri.scheme != 'https' || uri.host.isEmpty) {
+      return 'Enter an absolute HTTPS endpoint';
     }
     return null;
   }
@@ -914,7 +914,7 @@ sets `android.builtInKotlin=true` in `android/gradle.properties` while retaining
 
 - [ ] **Step 2: Verify on the Android 15 device**
 
-Connect the documented wireless ADB device, install with `adb install -r build/app/outputs/flutter-apk/app-profile.apk`, and use a real text-based PDF. Verify settings restart persistence, PDF selection/extraction, truncation notice when applicable, mixed draft review, edit/delete, one transactional save, source badge, and force-stop/relaunch persistence. Use a deterministic fake/local test HTTP endpoint for the device end-to-end run so no real key is embedded in test artifacts. Exercise empty/scanned PDF behavior if such a file is available.
+Connect the documented wireless ADB device, install with `adb install -r build/app/outputs/flutter-apk/app-profile.apk`, and use a real text-based PDF. Verify settings restart persistence, PDF selection/extraction, truncation notice when applicable, mixed draft review, edit/delete, one transactional save, source badge, and force-stop/relaunch persistence. Use a deterministic HTTPS mock endpoint for the device end-to-end run so no real key is embedded in test artifacts. Exercise empty/scanned PDF behavior if such a file is available.
 
 Actual: not run. The documented wireless device was not connected or
 discoverable, and its mDNS name did not resolve. All device checks remain open.
@@ -935,3 +935,20 @@ Update README feature statuses and test count, prepend actual Sprint 3 completio
 git add README.md docs/progress-log.md docs/AI-HANDOFF.md docs/superpowers/plans/2026-11-17-pdf-ai-import.md
 git commit -m "Docs: complete Sprint 3 PDF and AI import"
 ```
+
+### Final review hardening
+
+The final implementation supersedes the earlier settings and transport snippets:
+endpoints must be absolute HTTPS URIs with a host; `AiHttpTransport` exposes
+`cancelActiveRequests()`; `DartIoHttpTransport` tracks a client per request and
+aborts/closes active work; and `DeepSeekQuestionGenerator` awaits cancellation
+on timeout before returning an error. Its production `defaultTimeout` remains
+`const Duration(seconds: 60)`, with constructor injection for delayed tests.
+
+AI Settings disables fields and actions during initial loading and mutations,
+tracks input revisions so stale loads cannot overwrite edits, serializes
+save/clear with a busy guard, and shows controlled storage-failure feedback.
+Focused tests cover HTTP rejection, missing HTTPS hosts, the exact production
+timeout, delayed cancellation/non-overlapping retry, delayed stores, concurrent
+save/clear attempts, and all three storage-failure paths. Future device mock
+verification uses HTTPS; no cleartext platform traffic was enabled.

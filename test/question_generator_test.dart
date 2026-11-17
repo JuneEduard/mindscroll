@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,61 @@ class FakeTransport implements AiHttpTransport {
     this.headers = headers;
     this.body = body;
     return response;
+  }
+
+  @override
+  Future<void> cancelActiveRequests() async {}
+}
+
+class DelayedTransport implements AiHttpTransport {
+  final _pending = <Completer<AiHttpResponse>>[];
+  final _completions = <Future<void>>[];
+  final cancellationRelease = Completer<void>();
+  int calls = 0;
+  int activeRequests = 0;
+  int maxActiveRequests = 0;
+  int cancellationCalls = 0;
+
+  @override
+  Future<AiHttpResponse> postJson({
+    required Uri uri,
+    required Map<String, String> headers,
+    required Map<String, Object?> body,
+  }) {
+    calls++;
+    activeRequests++;
+    maxActiveRequests = activeRequests > maxActiveRequests
+        ? activeRequests
+        : maxActiveRequests;
+    final response = Completer<AiHttpResponse>();
+    _pending.add(response);
+    _completions.add(
+      response.future.then<void>(
+        (_) {
+          activeRequests--;
+          _pending.remove(response);
+        },
+        onError: (Object _) {
+          activeRequests--;
+          _pending.remove(response);
+        },
+      ),
+    );
+    return response.future;
+  }
+
+  @override
+  Future<void> cancelActiveRequests() async {
+    cancellationCalls++;
+    await cancellationRelease.future;
+    for (final request in List<Completer<AiHttpResponse>>.from(_pending)) {
+      request.completeError(StateError('Request cancelled'));
+    }
+    await Future.wait(_completions);
+  }
+
+  void succeedNext(String body) {
+    _pending.first.complete(AiHttpResponse(200, body));
   }
 }
 
@@ -87,6 +143,63 @@ void main() {
       expect(transport.body['messages'], hasLength(2));
     },
   );
+
+  test('production request timeout is exactly 60 seconds', () {
+    expect(
+      DeepSeekQuestionGenerator.defaultTimeout,
+      const Duration(seconds: 60),
+    );
+  });
+
+  test('timeout cancels the active request before a retry can start', () async {
+    final transport = DelayedTransport();
+    final generator = DeepSeekQuestionGenerator(
+      transport: transport,
+      timeout: const Duration(milliseconds: 10),
+    );
+
+    var firstRequestFinished = false;
+    final firstRequest = generator.generate(
+      settings: const AiSettings(apiKey: 'secret'),
+      text: 'PDF text',
+      count: 2,
+    );
+    final firstCompletion = firstRequest.then<void>(
+      (_) => firstRequestFinished = true,
+      onError: (Object _) => firstRequestFinished = true,
+    );
+    final firstExpectation = expectLater(
+      firstRequest,
+      throwsA(
+        isA<QuestionGenerationException>().having(
+          (error) => error.message,
+          'message',
+          contains('timed out'),
+        ),
+      ),
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(transport.cancellationCalls, 1);
+    expect(firstRequestFinished, isFalse);
+    expect(transport.activeRequests, 1);
+
+    transport.cancellationRelease.complete();
+    await firstExpectation;
+    await firstCompletion;
+    expect(transport.activeRequests, 0);
+
+    final retry = generator.generate(
+      settings: const AiSettings(apiKey: 'secret'),
+      text: 'PDF text',
+      count: 2,
+    );
+    transport.succeedNext(validMixedPayload);
+    expect(await retry, hasLength(2));
+    expect(transport.calls, 2);
+    expect(transport.maxActiveRequests, 1);
+    expect(transport.activeRequests, 0);
+  });
 
   test('accepts one surrounding JSON code fence', () async {
     final transport = FakeTransport(
