@@ -59,7 +59,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 184/184 passing), so any later failure is clearly
+   `flutter test` (currently 185/185 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -75,8 +75,9 @@ the other assistant has edited it.
 ## Snapshot
 
 - **Last updated:** 2026-11-26 00:28 HKT (UTC+8) by Claude Code
-- **Branch / HEAD:** `master` at the Sprint 4 docs commit (on top of `98b5a1d`
-  and the streak-controller lint fix); not pushed.
+- **Branch / HEAD:** `master` on top of `78edcbb` (Sprint 4 docs) and
+  `cd8b7a9` (lint fix), followed by the final review-hardening commit; not
+  pushed.
 - **Working tree:** clean after this docs commit except the four
   line-ending-only generated registrant modifications under `linux/flutter/`
   and `windows/flutter/` that predate this work and remain outside every
@@ -93,8 +94,8 @@ the other assistant has edited it.
   `nested 1.0.0`, `provider 6.1.5+1`) remains. No other dependency was added.
 - **Verification (2026-11-26 00:28):** Dart format — 47 files, 0 changes;
   `--set-exit-if-changed` exit 0; `flutter analyze` — no issues;
-  `flutter test` — **184/184 passing** (155 → 184; streak model 9, store 6,
-  controller 6, widgets 8). Standard arm64 profile build passed without
+  `flutter test` — **185/185 passing** (155 → 185; streak model 9, store 6,
+  controller 6, widgets 9). Standard arm64 profile build passed without
   overrides (**53.1 MB**, 55,715,104 bytes); `adb install -r` reported
   **Success**. No live AI request was made.
 - **Android/live evidence:** The device
@@ -141,6 +142,8 @@ the other assistant has edited it.
 ## Environment notes
 
 - Flutter SDK: `C:\Projects\flutter_sdk\flutter` (Windows, Git Bash shell)
+- `shared_preferences` 2.5.6 raises the `pubspec.lock` Flutter floor to
+  `>=3.47.0`; the local SDK is 3.47.8.
 - Target device: Android 15, wireless adb
   (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`).
 - Standard checks: `flutter analyze`, `flutter test`; use `flutter run --profile`
@@ -158,7 +161,7 @@ the other assistant has edited it.
   completion wiring, dashboard pill/sheet), each by a fresh implementer and an
   independent reviewer, then this final verification/documentation task.
 - Final gate: format 47 files/0 changes; `--set-exit-if-changed` exit 0;
-  `flutter analyze` no issues; `flutter test` **184/184** (155 → 184). Standard
+  `flutter analyze` no issues; `flutter test` **185/185** (155 → 185). Standard
   arm64 profile build **53.1 MB** (55,715,104 bytes); `adb install -r`
   **Success**.
 - The device (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`, 2201122G) was

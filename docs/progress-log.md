@@ -56,7 +56,7 @@
   implementation passed.
 - **Final gate (26 Nov):** `dart format lib test` — 47 files, 0 changes; the
   `--set-exit-if-changed` check exited 0 with 0 changes; `flutter analyze` —
-  **No issues found!**; `flutter test` — **184/184 passing** (155 previous + 29
+  **No issues found!**; `flutter test` — **185/185 passing** (155 previous + 30
   streak tests). The gate initially surfaced one
   `prefer_initializing_formals` info in `streak_controller.dart`; a
   behavior-preserving `required this._store` initializing formal (public
@@ -871,7 +871,7 @@ avoids redesigning unrelated screens.
   details sheet), each by a fresh implementer followed by an independent
   reviewer, then this final verification/documentation task. Red/green focused
   evidence: model **9/9**, store **6/6**, controller **6/6**, wiring **81**,
-  pill/sheet **35/35**. The final gate passed **184/184** tests (155 → 184),
+  pill/sheet **35/35**. The final gate passed **185/185** tests (155 → 185),
   with format 47 files/0 changes and clean analysis; the standard arm64 profile
   build and in-place install evidence are recorded in the Sprint 4 section
   above. No live AI request was made; on-device UI checks are recorded only to

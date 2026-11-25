@@ -123,7 +123,11 @@ mechanisms), stays free, and adds AI-assisted question generation.
 lib/
 ├── main.dart                  # App entry, wires in the theme + library
 ├── theme/mindscroll_theme.dart # Midnight Violet M3 ColorScheme + theme
-├── models/                    # Library, notes, AI settings, drafts and streak
+├── models/                    # Library, notes, AI settings and drafts
+│   ├── questions.dart
+│   ├── note.dart
+│   ├── ai_settings.dart
+│   ├── question_draft.dart
 │   └── streak.dart            # Calendar-day streak state and rules
 ├── controllers/
 │   ├── quiz_controller.dart   # Per-set quiz engine (selection lock, haptics)
@@ -181,8 +185,8 @@ flutter test
 ```
 
 Final Sprint 4 gate (26 Nov): formatting changed **0 files**, analysis found
-**0 issues**, and **184/184 tests passed** (155 previous plus 29 new streak
-tests: model 9, store 6, controller 6, widgets 8). Coverage includes existing
+**0 issues**, and **185/185 tests passed** (155 previous plus 30 new streak
+tests: model 9, store 6, controller 6, widgets 9). Coverage includes existing
 dashboard/folder/set/question/reel/notes flows, SQLite round-trips and v1→v4
 migrations, HTTPS-only AI settings validation and delayed/failing stores, PDF
 normalization/truncation, strict mixed-question generation, randomized MCQ
@@ -217,7 +221,7 @@ review. Existing saved sets are not rewritten by the new MCQ option shuffling.
 | 28 Oct – 03 Nov | 1.1, 1.2 | Flutter UI & reel feed working and usable | ✅ Done |
 | 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | ✅ Done |
 | 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | ✅ Done; 84 tests + user-confirmed Android/live generation |
-| 18 Nov – 27 Nov | 4.2 | Streak tracker completed | ✅ Done; 184 tests |
+| 18 Nov – 27 Nov | 4.2 | Streak tracker completed | ✅ Done; 185 tests |
 
 ## Generative AI Usage Acknowledgement
 
