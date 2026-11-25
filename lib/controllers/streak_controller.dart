@@ -9,9 +9,8 @@ import '../models/streak.dart';
 /// Streak data is motivational, not critical: load/save failures are logged
 /// and never interrupt the quiz flow.
 class StreakController extends ChangeNotifier {
-  StreakController({required StreakStore store, DateTime Function()? now})
-    : _store = store,
-      _now = now ?? DateTime.now;
+  StreakController({required this._store, DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final StreakStore _store;
   final DateTime Function() _now;
