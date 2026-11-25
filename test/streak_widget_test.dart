@@ -29,7 +29,10 @@ Future<StreakController> loadStreak(
   return controller;
 }
 
-Future<void> pumpStreakApp(WidgetTester tester, StreakController streak) async {
+Future<LibraryController> pumpStreakApp(
+  WidgetTester tester,
+  StreakController streak,
+) async {
   final library = LibraryController(repository: InMemoryLibraryRepository());
   await library.load();
   await tester.pumpWidget(
@@ -43,6 +46,7 @@ Future<void> pumpStreakApp(WidgetTester tester, StreakController streak) async {
     ),
   );
   await tester.pumpAndSettle();
+  return library;
 }
 
 /// Starts the first visible set and swipes to the session summary.
@@ -66,13 +70,17 @@ void main() {
       Streak.empty,
       () => DateTime(2026, 11, 25, 9),
     );
-    await pumpStreakApp(tester, streak);
+    final library = await pumpStreakApp(tester, streak);
 
     await completeFirstVisibleSet(tester);
 
     expect(streak.studiedToday, isTrue);
     expect(streak.currentStreak, 1);
     expect(streak.longestStreak, 1);
+    expect(
+      library.setById('l3-dart-basics')!.lastReviewed,
+      'Last reviewed just now',
+    );
   });
 
   testWidgets('finishing a folder-detail session records the streak', (
@@ -83,7 +91,7 @@ void main() {
       Streak.empty,
       () => DateTime(2026, 11, 25, 9),
     );
-    await pumpStreakApp(tester, streak);
+    final library = await pumpStreakApp(tester, streak);
 
     await tester.tap(find.text('📁 COMP4521 Mobile Dev'));
     await tester.pumpAndSettle();
@@ -91,6 +99,10 @@ void main() {
 
     expect(streak.studiedToday, isTrue);
     expect(streak.currentStreak, 1);
+    expect(
+      library.setById('l3-dart-basics')!.lastReviewed,
+      'Last reviewed just now',
+    );
   });
 
   testWidgets('an empty streak shows the start prompt', (tester) async {
@@ -160,7 +172,10 @@ void main() {
     expect(
       find.descendant(
         of: sheet,
-        matching: find.textContaining('A day counts when you finish'),
+        matching: find.text(
+          'A day counts when you finish a quiz session. Consecutive '
+          'days grow your streak; a missed day resets it.',
+        ),
       ),
       findsOneWidget,
     );
@@ -179,6 +194,36 @@ void main() {
 
     expect(find.text('Studied today'), findsOneWidget);
     expect(find.text('Not studied yet today'), findsNothing);
+    expect(find.text('1 day'), findsOneWidget);
+  });
+
+  testWidgets('an empty streak opens the zero-state sheet and dismisses', (
+    tester,
+  ) async {
+    usePhoneViewport(tester);
+    final streak = await loadStreak(
+      Streak.empty,
+      () => DateTime(2026, 11, 25, 9),
+    );
+    await pumpStreakApp(tester, streak);
+
+    await tester.tap(find.byKey(const Key('streak-pill')));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(StreakDetailsSheet);
+    expect(
+      find.descendant(of: sheet, matching: find.text('No active streak yet')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('Got it')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StreakDetailsSheet), findsNothing);
   });
 
   testWidgets('the pill exposes a 48dp tap target', (tester) async {

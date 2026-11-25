@@ -24,6 +24,9 @@ void main() {
         ),
       );
 
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getString('streak_last_completed'), '2026-11-25');
+
       final loaded = await store.load();
 
       expect(loaded.current, 4);

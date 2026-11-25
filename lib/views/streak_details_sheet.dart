@@ -104,15 +104,17 @@ class StreakDetailsSheet extends StatelessWidget {
                   ],
                   const SizedBox(height: 16),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Longest streak',
-                        style: inter(
-                          fontSize: 14,
-                          color: scheme.onSurfaceVariant,
+                      Flexible(
+                        child: Text(
+                          'Longest streak',
+                          style: inter(
+                            fontSize: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 12),
                       Text(
                         longestLabel,
                         style: inter(fontSize: 14, fontWeight: FontWeight.w600),

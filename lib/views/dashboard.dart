@@ -417,14 +417,17 @@ class _DashboardState extends State<Dashboard> {
                     onTap: () =>
                         StreakDetailsSheet.show(context, widget.streak),
                     child: Container(
-                      constraints: const BoxConstraints(
+                      constraints: BoxConstraints(
                         minWidth: 48,
                         minHeight: 48,
+                        maxWidth: MediaQuery.sizeOf(context).width * 0.5,
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       alignment: Alignment.center,
                       child: Text(
                         label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: inter(
                           color: mindScrollColors(context).onStreakContainer,
                           fontSize: 12,
