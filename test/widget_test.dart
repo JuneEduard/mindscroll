@@ -72,7 +72,7 @@ void main() {
     await tester.pumpWidget(await seededApp());
 
     expect(find.text('MindScroll'), findsOneWidget);
-    expect(find.text('🔥 5 Day Streak'), findsOneWidget);
+    expect(find.text('🔥 Start your streak'), findsOneWidget);
     expect(find.text('My Study Folders'), findsOneWidget);
     expect(find.text('Recent Study Sets'), findsOneWidget);
     expect(find.text('+ New Folder'), findsOneWidget);

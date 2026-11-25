@@ -7,6 +7,7 @@ import 'package:mindscroll/data/library_repository.dart';
 import 'package:mindscroll/data/streak_store.dart';
 import 'package:mindscroll/main.dart';
 import 'package:mindscroll/models/streak.dart';
+import 'package:mindscroll/views/streak_details_sheet.dart';
 
 import 'test_doubles.dart';
 
@@ -90,5 +91,125 @@ void main() {
 
     expect(streak.studiedToday, isTrue);
     expect(streak.currentStreak, 1);
+  });
+
+  testWidgets('an empty streak shows the start prompt', (tester) async {
+    usePhoneViewport(tester);
+    final streak = await loadStreak(
+      Streak.empty,
+      () => DateTime(2026, 11, 25, 9),
+    );
+    await pumpStreakApp(tester, streak);
+
+    expect(find.text('🔥 Start your streak'), findsOneWidget);
+  });
+
+  testWidgets('an active streak shows its count', (tester) async {
+    usePhoneViewport(tester);
+    final streak = await loadStreak(
+      Streak(current: 2, longest: 4, lastCompletedDate: DateTime(2026, 11, 24)),
+      () => DateTime(2026, 11, 25, 9),
+    );
+    await pumpStreakApp(tester, streak);
+
+    expect(find.text('🔥 2 Day Streak'), findsOneWidget);
+  });
+
+  testWidgets('the pill opens a details sheet with streak facts', (
+    tester,
+  ) async {
+    usePhoneViewport(tester);
+    final streak = await loadStreak(
+      Streak(current: 2, longest: 4, lastCompletedDate: DateTime(2026, 11, 24)),
+      () => DateTime(2026, 11, 25, 9),
+    );
+    await pumpStreakApp(tester, streak);
+
+    await tester.tap(find.byKey(const Key('streak-pill')));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(StreakDetailsSheet);
+    expect(sheet, findsOneWidget);
+    expect(
+      find.descendant(of: sheet, matching: find.text('Your streak')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('day streak')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('Not studied yet today')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.text('Finish a quiz set to count today.'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('4 days')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.textContaining('A day counts when you finish'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the sheet marks today as studied', (tester) async {
+    usePhoneViewport(tester);
+    final streak = await loadStreak(
+      Streak(current: 1, longest: 1, lastCompletedDate: DateTime(2026, 11, 25)),
+      () => DateTime(2026, 11, 25, 9),
+    );
+    await pumpStreakApp(tester, streak);
+
+    await tester.tap(find.byKey(const Key('streak-pill')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Studied today'), findsOneWidget);
+    expect(find.text('Not studied yet today'), findsNothing);
+  });
+
+  testWidgets('the pill exposes a 48dp tap target', (tester) async {
+    usePhoneViewport(tester);
+    final streak = await loadStreak(
+      Streak.empty,
+      () => DateTime(2026, 11, 25, 9),
+    );
+    await pumpStreakApp(tester, streak);
+
+    final size = tester.getSize(find.byKey(const Key('streak-pill')));
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('finishing a session updates the pill', (tester) async {
+    usePhoneViewport(tester);
+    final streak = await loadStreak(
+      Streak.empty,
+      () => DateTime(2026, 11, 25, 9),
+    );
+    await pumpStreakApp(tester, streak);
+    expect(find.text('🔥 Start your streak'), findsOneWidget);
+
+    await completeFirstVisibleSet(tester);
+    // The summary scrolls; make sure the button is on-screen before tapping.
+    await tester.ensureVisible(find.text('Back to dashboard'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Back to dashboard'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('🔥 1 Day Streak'), findsOneWidget);
   });
 }

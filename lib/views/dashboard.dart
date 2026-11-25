@@ -18,6 +18,7 @@ import 'notes_screen.dart';
 import 'pdf_import_screen.dart';
 import 'reel_quiz_feed.dart';
 import 'set_editor.dart';
+import 'streak_details_sheet.dart';
 import 'study_set_card.dart';
 
 /// Dashboard (Screen 1) — UI adapted from the Figma Make prototype.
@@ -398,30 +399,43 @@ class _DashboardState extends State<Dashboard> {
                 ),
               ),
             ),
-            Material(
-              // Streak stays warm and distinct from the violet theme —
-              // colors live in the MindScrollColors ThemeExtension.
-              color: mindScrollColors(context).streakContainer,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => _showMessage('Keep it going — day 6 is next!'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  child: Text(
-                    '🔥 5 Day Streak',
-                    style: inter(
-                      color: mindScrollColors(context).onStreakContainer,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      height: 1,
+            ListenableBuilder(
+              listenable: widget.streak,
+              builder: (context, _) {
+                final count = widget.streak.currentStreak;
+                final label = count > 0
+                    ? '🔥 $count Day Streak'
+                    : '🔥 Start your streak';
+                return Material(
+                  // Streak stays warm and distinct from the violet theme —
+                  // colors live in the MindScrollColors ThemeExtension.
+                  color: mindScrollColors(context).streakContainer,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    key: const Key('streak-pill'),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () =>
+                        StreakDetailsSheet.show(context, widget.streak),
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      child: Text(
+                        label,
+                        style: inter(
+                          color: mindScrollColors(context).onStreakContainer,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 1,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
             const SizedBox(width: 12),
             IconButton(
