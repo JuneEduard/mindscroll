@@ -59,7 +59,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 185/185 passing), so any later failure is clearly
+   `flutter test` (currently 186/186 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -74,10 +74,10 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-26 00:28 HKT (UTC+8) by Claude Code
-- **Branch / HEAD:** `master` on top of `78edcbb` (Sprint 4 docs) and
-  `cd8b7a9` (lint fix), followed by the final review-hardening commit; not
-  pushed.
+- **Last updated:** 2026-11-26 00:50 HKT (UTC+8) by Claude Code
+- **Branch / HEAD:** `master` at `8ad2659` (final Sprint 4 hardening), on top
+  of `a7b6dfe` + `ca57955` (review hardening), `78edcbb` (Sprint 4 docs) and
+  `cd8b7a9` (lint fix), followed by this docs refresh; not pushed.
 - **Working tree:** clean after this docs commit except the four
   line-ending-only generated registrant modifications under `linux/flutter/`
   and `windows/flutter/` that predate this work and remain outside every
@@ -92,20 +92,21 @@ the other assistant has edited it.
   2.5.5, foundation 2.6.2, linux 2.4.1, platform interface 2.4.2, web 2.4.3,
   windows 2.4.1). Earlier `flutter_math_fork: ^0.7.4` (transitive `tuple 2.0.2`,
   `nested 1.0.0`, `provider 6.1.5+1`) remains. No other dependency was added.
-- **Verification (2026-11-26 00:28):** Dart format — 47 files, 0 changes;
+- **Verification (2026-11-26 00:50, final):** Dart format — 47 files, 0 changes;
   `--set-exit-if-changed` exit 0; `flutter analyze` — no issues;
-  `flutter test` — **185/185 passing** (155 → 185; streak model 9, store 6,
-  controller 6, widgets 9). Standard arm64 profile build passed without
-  overrides (**53.1 MB**, 55,715,104 bytes); `adb install -r` reported
-  **Success**. No live AI request was made.
+  `flutter test` — **186/186 passing** (155 → 186; streak model 9, store 7,
+  controller 6, widgets 9). Standard arm64 profile build, rebuilt after the
+  final hardening, passed without overrides (**53.1 MB**, 55,715,104 bytes);
+  `adb install -r` reported **Success** at 00:48 with `firstInstallTime`
+  unchanged at 2026-11-08. No live AI request was made.
 - **Android/live evidence:** The device
   (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`, 2201122G) was screen-off and
   secure-locked (`mAwake=false`, `mDreamingLockscreen=true`,
   `isKeyguardShowing=true`), so no on-device screen could be inspected and the
   pill, details sheet, single daily increment, relaunch persistence and
-  `Studied today` status remain **unverified** on device. The installed app
-  launched (`am start -W` Status: ok) with no Flutter/AndroidRuntime errors in
-  the log.
+  `Studied today` status remain **unverified** on device. The final installed
+  app launched via its launcher intent with no Flutter/AndroidRuntime errors in
+  the filtered log.
 - **Data safety:** SQLite remains **schema v4**; no rows were migrated,
   rewritten or regenerated, and no push occurred.
 - **Sprint status:** Sprints 1–4 complete, including the math-rendering and
@@ -120,6 +121,11 @@ the other assistant has edited it.
   both quiz entry points, and the dashboard pill plus details sheet. Nothing
   remains uncommitted from the sprint except the pre-existing line-ending-only
   Linux/Windows registrant diffs.
+- The whole-branch review returned **READY TO MERGE** with no
+  Critical/Important findings. Its hardening items are applied and re-reviewed
+  cleanly: wiring tests assert both `markReviewed` and the streak update, the
+  zero-state sheet/`Got it`/`1 day`/exact explainer are covered, the raw
+  `YYYY-MM-DD` key is pinned, and the pill/longest row guard large text.
 - Optional checks not yet observed: the pill/details sheet, single daily
   increment, relaunch persistence and `Studied today` status on the physical
   device; on-device math typesetting; native multi-file PDF
@@ -153,6 +159,27 @@ the other assistant has edited it.
   with no `-P` override. A successful APK build is not device verification.
 
 ## Handoff log (newest first)
+
+### 2026-11-26 00:50 HKT — Claude Code (Sprint 4 final review hardening)
+
+- Final whole-branch review of `1647ad0..78edcbb` returned **READY TO MERGE**
+  with no Critical/Important findings; the reviewer independently reproduced
+  the gate. Hardening follow-ups: `ca57955` (markReviewed assertions,
+  zero-state/Got-it/exact-copy/date-format tests, large-text guards), `a7b6dfe`
+  (README model tree, commit anchors, SDK-floor note), `8ad2659` (right-align
+  the longest label, pin single-digit date padding). A focused re-review
+  approved the fixes.
+- Final gate: format 47 files/0 changes; `--set-exit-if-changed` exit 0;
+  `flutter analyze` no issues; `flutter test` **186/186** (155 → 186). Final
+  arm64 profile rebuild **53.1 MB** (55,715,104 bytes); `adb install -r`
+  **Success** at 00:48 with `firstInstallTime` unchanged at 2026-11-08; the
+  launched app produced no Flutter/AndroidRuntime errors in the filtered log.
+- The device remained screen-off and secure-locked (`mAwake=false`,
+  `mDreamingLockscreen=true`, `isKeyguardShowing=true`), so the pill, sheet,
+  one-increment-per-day rule, relaunch persistence and `Studied today` remain
+  **unverified** on screen. SQLite stays schema v4; no rows were migrated or
+  rewritten; no live AI request; nothing pushed. The four line-ending-only
+  Linux/Windows registrant diffs remain outside every commit.
 
 ### 2026-11-26 00:28 HKT — Claude Code (Sprint 4 daily streak tracker complete)
 

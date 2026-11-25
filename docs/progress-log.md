@@ -49,30 +49,38 @@
   today` plus `Finish a quiz set to count today.`), `Longest streak` (singular
   `1 day`), the calendar-day explainer and `Got it`. The pill and sheet both
   listen to the `StreakController`.
-- **Red/green evidence (task reports):** model **9/9**, store **6/6**,
+- **Red/green evidence (task reports):** model **9/9**, store **7/7**,
   controller **6/6**, completion wiring focused suites **81** (wiring, widget
   and import suites), dashboard pill/sheet focused **35/35**. Each task wrote
   its tests first; the reports record the intended failures before the
   implementation passed.
+- **Final review hardening:** the whole-branch review returned **READY TO
+  MERGE** with no Critical/Important findings. Its cheap hardening items were
+  then applied and re-reviewed cleanly: both wiring tests now also assert
+  `markReviewed` persisted the review label; the zero-state sheet, `Got it`
+  dismissal, `1 day` singular, exact explainer and raw `YYYY-MM-DD` storage
+  format are pinned; the pill and longest-streak row gained large-text guards
+  (bounded pill width, single-line ellipsis, expanded label); the README model
+  tree and handoff commit anchors were clarified.
 - **Final gate (26 Nov):** `dart format lib test` — 47 files, 0 changes; the
   `--set-exit-if-changed` check exited 0 with 0 changes; `flutter analyze` —
-  **No issues found!**; `flutter test` — **185/185 passing** (155 previous + 30
-  streak tests). The gate initially surfaced one
-  `prefer_initializing_formals` info in `streak_controller.dart`; a
-  behavior-preserving `required this._store` initializing formal (public
-  `store:` call sites unchanged) was committed separately before this docs
-  commit.
+  **No issues found!**; `flutter test` — **186/186 passing** (155 previous + 31
+  streak tests: model 9, store 7, controller 6, widgets 9). The gate initially
+  surfaced one `prefer_initializing_formals` info in
+  `streak_controller.dart`; a behavior-preserving `required this._store`
+  initializing formal (public `store:` call sites unchanged) was committed
+  separately.
 - **Android evidence:** the standard
   `flutter build apk --profile --target-platform android-arm64` succeeded with
-  no `-P` override and produced a **53.1 MB** APK (55,715,104 bytes);
-  `adb install -r` reported **Success** and the app data was preserved
-  (`firstInstallTime` unchanged at 2026-11-08). The device was screen-off and
-  secure-locked (`mAwake=false`, `mDreamingLockscreen=true`,
-  `isKeyguardShowing=true`), so the pill, details sheet, single daily
-  increment, relaunch persistence and `Studied today` checks could not be
-  observed and remain **unverified** on device. The installed app launched
-  (`am start -W` Status: ok) with no Flutter/AndroidRuntime errors in the log.
-  No live AI request was made.
+  no `-P` override and produced a **53.1 MB** APK (55,715,104 bytes), rebuilt
+  after the final hardening changes; `adb install -r` reported **Success** at
+  00:48 and the app data was preserved (`firstInstallTime` unchanged at
+  2026-11-08). The device was screen-off and secure-locked (`mAwake=false`,
+  `mDreamingLockscreen=true`, `isKeyguardShowing=true`), so the pill, details
+  sheet, single daily increment, relaunch persistence and `Studied today`
+  checks could not be observed and remain **unverified** on device. The
+  installed app launched with no Flutter/AndroidRuntime errors in the filtered
+  log. No live AI request was made.
 - **Data safety:** SQLite remains **schema v4**; no migration was added and no
   saved rows were migrated or rewritten. Streak state is separate in Shared
   Preferences. Nothing was pushed.
@@ -870,13 +878,17 @@ avoids redesigning unrelated screens.
   wiring from both dashboard and folder detail, and the dashboard pill plus
   details sheet), each by a fresh implementer followed by an independent
   reviewer, then this final verification/documentation task. Red/green focused
-  evidence: model **9/9**, store **6/6**, controller **6/6**, wiring **81**,
-  pill/sheet **35/35**. The final gate passed **185/185** tests (155 → 185),
+  evidence: model **9/9**, store **7/7**, controller **6/6**, wiring **81**,
+  pill/sheet **35/35**. The final gate passed **186/186** tests (155 → 186),
   with format 47 files/0 changes and clean analysis; the standard arm64 profile
   build and in-place install evidence are recorded in the Sprint 4 section
-  above. No live AI request was made; on-device UI checks are recorded only to
-  the extent they were actually possible. SQLite stays schema v4, no saved rows
-  were rewritten, and nothing was pushed.
+  above. A whole-branch review returned READY TO MERGE with no
+  Critical/Important findings; its hardening items were applied and re-reviewed
+  cleanly (markReviewed assertions, zero-state sheet/dismissal, exact copy and
+  date-format pins, large-text guards, docs precision). No live AI request was
+  made; on-device UI checks are recorded only to the extent they were actually
+  possible. SQLite stays schema v4, no saved rows were rewritten, and nothing
+  was pushed.
 
 ### Sprint 3 (11 Nov – 17 Nov)
 
