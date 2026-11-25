@@ -7,6 +7,298 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Math rendering and LaTeX generation (18 Nov)
+
+- **Scope:** implemented the approved
+  `docs/superpowers/specs/2026-11-18-math-rendering-design.md` and its plan with
+  **subagent-driven development**: four implementation tasks, each by a fresh
+  implementer followed by an independent reviewer, then this final verification
+  task. No schema or data migration was added; saved rows are untouched.
+- **Device evidence:** a database inspection of the on-device `mindscroll.db`
+  found **7 questions** with the word `integral` (e.g.
+  `c12 = [integral from t1 to t2 of f1(t)f2(t) dt] / ...`), **7 questions**
+  with Unicode math (`∫` and Greek letters, e.g.
+  `a0 = ∫_{t0}^{t0+T0} f(t)dt`), and **0 questions** with LaTeX (`\int`,
+  `\frac`, `\sqrt`, `$...$`). The app was rendering stored text faithfully;
+  both a renderer and an AI formatting instruction were missing.
+- **Dependency:** added `flutter_math_fork: ^0.7.4` (pure Dart, no WebView or
+  native setup), which resolves on Flutter 3.47.8 and brings `tuple 2.0.2`,
+  `nested 1.0.0` and `provider 6.1.5+1` transitively. `provider` is used
+  internally by `flutter_math_fork` for its math mode; the app's own state
+  remains native `ChangeNotifier`. No other dependency was added.
+- **Rendering:** `lib/services/math_text_parser.dart` (pure parser plus legacy
+  normalizer) and `lib/views/math_text.dart` (`MathText`). Plain-only input
+  returns a normal `Text`, so existing plain-text UI and `find.text` assertions
+  are unchanged; inline `$...$` renders through a `WidgetSpan`; display
+  `$$...$$` renders as a centred block; malformed LaTeX falls back to the raw
+  segment without throwing. `MathText` is used in the quiz reel (prompt, every
+  option label and the explanation), the session-summary missed-question
+  prompt, and the set-editor question prompt plus the correct/answer line.
+  Answer letters, category/type labels and editor `TextField`s stay plain by
+  design.
+- **Display-time normalizer:** runs inside `parseMathText` only when the text
+  has no `$`; it is pure, deterministic, idempotent and never writes to the
+  database. Rules in order: leave delimited text unchanged; map the observed
+  `∫ over one period` phrase to `\int_{\text{one period}}`; wrap a whole
+  formula-like string when it has no sentence end and no ordinary prose words
+  outside the allowed math terms; convert word-form integrals
+  (`integral from A to B of BODY`, `integral of BODY from A to B`,
+  `integral of BODY`); then convert Unicode/Greek symbols, function names,
+  letter-digit subscripts and differentials inside the math span. Examples:
+  `a0 = ∫_{t0}^{t0+T0} f(t)dt` → `$a_0 = \int_{t_0}^{t_0+T_0} f(t)\,dt$`;
+  `The integral of f1(t) equals the integral of f2(t)` →
+  `The $\int f_1(t)$ equals the $\int f_2(t)$`; `T0 when n=m` and `Which
+  widget cannot change its configuration once it is built?` pass through
+  unchanged.
+- **AI prompt:** `_buildSystemPrompt` in `lib/services/question_generator.dart`
+  now requires LaTeX for the prompt, every option and the explanation — inline
+  `$...$`, display `$$...$$`, commands such as `\int`, `\frac`, `\sqrt`,
+  `\sum`, `\infty`, `\omega`, `\pi`, `\tau`, `\alpha`, and limits
+  `\int_{a}^{b}` — and forbids word-form operations, raw `^{...}`/`_{...}`
+  outside math, and environments/packages. New generations store LaTeX in the
+  existing fields; no schema or parser-validation change.
+- **Red/green evidence:** focused suites first failed for the intended reasons
+  (missing parser symbols; missing `MathText`; zero `Math` widgets in the four
+  read views; the absent LaTeX clause in the system prompt), then passed.
+  Final focused results: parser/normalizer **22/22**, `MathText` widget
+  **6/6**, read-view rendering **4/4**, generator **17/17**.
+- **Final whole-branch review fixes:** protected existing LaTeX commands from
+  the converter, made prose `∫ over one period` an inline span, added
+  prose-word and balanced-body guards to the word-integral rules, corrected
+  escaped-dollar handling inside math and display-math fallback delimiters, and
+  corrected the recorded test counts. Re-verified after the fixes.
+- **Final gate:** `dart format lib test` — 39 files, 0 changes; the
+  `--set-exit-if-changed` check exited 0 with 0 changes; `git diff --check`
+  reported only LF→CRLF notices; `flutter analyze` — **No issues found!**;
+  `flutter test` — **155/155 passing**. No live AI request was made.
+- **Android evidence:** the standard
+  `flutter build apk --profile --target-platform android-arm64` succeeded with
+  no `-P` override and produced a **52.5 MB** APK (55,081,987 bytes; up from
+  51.8 MB, reflecting the math renderer); `adb install -r` reported
+  **Success**. The app process launched with no Flutter/Android runtime errors
+  in the startup log, but the device was secure-locked
+  (`mDreamingLockscreen=true`, keyguard showing), so no on-device screen was
+  inspected. On-device visual confirmation of math typesetting remains
+  **unverified**.
+- **Data safety:** SQLite remains **schema v4**; no row was migrated,
+  rewritten or regenerated. The normalizer is a display-time layer only, so a
+  later improvement can fix presentation without data loss. No commit or push
+  was performed.
+
+## Hit-region accessibility follow-up (18 Nov)
+
+- The final whole-branch review found the per-PDF remove control at 22×22,
+  below the 48dp Material tap-target minimum. The visual close icon stays 14px,
+  but the transparent hit/layout box is now 48×48.
+- A red/green widget test now asserts the remove `IconButton` is at least
+  48×48; it failed at 22.0 before the change. Four existing import tests gained
+  test-only scrolling because the taller rows push lower widgets outside the
+  800×600 default surface; production layout was not adjusted for the tests.
+- Final results: PDF import widget **52/52**, full suite **122/122**, format
+  34 files/0 changes, analysis **No issues found!**. The standard arm64 profile
+  build produced a **51.8 MB** APK (54,292,738 bytes); `adb install -r` reported
+  **Success** at 02:55 with `firstInstallTime` unchanged at 2026-11-08 (data
+  preserved). The device remained secure-locked, so no on-device screen was
+  inspected; no live AI request was made. No commit or push.
+
+## Sprint 3 follow-up — generation deduplication, per-PDF cap, and PDF removal (18 Nov)
+
+- **Scope:** implemented the approved
+  `docs/superpowers/specs/2026-11-18-generation-dedup-and-pdf-removal-design.md`
+  and its plan with subagent-driven development: each of the four implementation
+  tasks ran through a fresh implementer and a separate reviewer, followed by
+  this final verification task. No database schema, dependency, repository,
+  service-construction or navigation changes were made.
+- **Existing-question contract:** `QuestionGenerator.generate` and
+  `DeepSeekQuestionGenerator.generate` now accept an optional
+  `List<Question> existingQuestions = const []`; omitting it preserves prior
+  behavior exactly. Existing-set mode passes the target's current questions;
+  new-set mode sends none.
+- **Prompt bounds:** a non-empty list adds a delimited "do not repeat or closely
+  paraphrase" instruction and at most the **100 most recently appended**
+  questions, each prompt truncated to **200 characters**, formatted
+  `- [MCQ | Category] Prompt` or `- [True/False | Category] Prompt`. Options,
+  correct answers and explanations are never sent. An empty list adds no section.
+- **Duplicate filtering:** parsing still requires exactly `count` valid drafts
+  containing both MCQ and True/False **before** filtering. Drafts whose
+  **normalized prompt** (`trim` → lowercase → collapse internal whitespace to
+  one space → exact compare) matches any question in the **full** existing set,
+  or an earlier draft in the same batch, are removed. No fuzzy or similarity
+  matching is used, so near-but-distinct prompts are kept. The generator may
+  therefore return fewer than `count` drafts.
+- **Result handling:** zero remaining drafts shows the exact inline error
+  `The AI only returned questions that already exist in this set. Try again
+  with new PDF content.` in existing-set mode, or `The AI only returned
+  duplicate questions. Try again with new PDF content.` in new-set mode, and
+  opens no review or persistence. A non-empty result opens review with only the
+  unique questions and a banner reading `1 duplicate question removed.` or
+  `<N> duplicate questions removed.` for more than one.
+- **Per-PDF cap:** the count remains **5 to 20 × N**, where **N** is the number
+  of selected PDFs (1–10), with a 20 baseline when none are selected and
+  Generate disabled. The subtitle reads `5–<max> total · 20 per PDF` with files
+  and `5–20 questions` without; the stepper disables at its bounds; typed values
+  show `Choose between 5 and <max> questions`. It remains **one AI request for
+  the chosen total** — a ceiling, not a per-file quota — and the combined text
+  keeps its `File:` boundaries. Adding PDFs raises the ceiling without changing
+  the chosen count. Removing files clamps the count and shows `The selection
+  lowered the maximum to <max> questions; the count was reduced to <max>.`;
+  the notice clears when the count or selection changes. Large totals may exceed
+  a provider's response-token limit; the existing 60-second timeout and request
+  shape are unchanged, and the controlled generation error surfaces instead.
+- **PDF removal:** every filename row has a compact `Remove <filename>` control,
+  disabled while picking, extracting, generating or saving. Extracted results
+  are cached by path. Removing a file discards its path/cache entry, clears the
+  generated draft, pending review and truncation state, then recomputes the
+  combined text locally when every remaining file is cached; otherwise it
+  re-extracts the remaining selection sequentially with the same progress and
+  all-or-nothing failure behavior. Removing the last file resets to
+  `No PDFs selected` / `Select 1–10 PDFs to extract their text.`, clears
+  preparation and keeps the title and destination folder. An auto-derived title
+  follows the new first file; a user-edited title is never overwritten.
+- **Red/green evidence:** focused suites first failed for the intended reasons —
+  the missing `existingQuestions` parameter (compilation failure), the missing
+  `5–20 total · 20 per PDF` subtitle, the absent `Remove <filename>` control,
+  and the generator receiving an empty existing-question list — then passed
+  after each task. Final focused results: generator **16/16** and PDF import
+  widget **51/51**, combined **67/67**.
+- **Final gate:** `dart format lib test` — 34 files, 0 changes; the
+  `--set-exit-if-changed` check exited 0 with 0 changes; `git diff --check`
+  reported only LF→CRLF notices; `flutter analyze` — **No issues found!**;
+  `flutter test` — **121/121 passing** (up from 102). No live AI request was
+  made.
+- **Android evidence:** the standard
+  `flutter build apk --profile --target-platform android-arm64` succeeded with
+  no `-P` override and produced a **51.8 MB** APK (54,292,738 bytes).
+  `adb install -r` reported **Success** on the connected 2201122G; the package's
+  `firstInstallTime` stayed 2026-11-08, confirming data was preserved. The
+  installed app process launched with no Flutter/Android runtime errors in the
+  startup log, but the device was secure-locked (`secure=true`) and no
+  credential was available in this session, so the two planned on-device
+  empty-state inspections could not be performed; those states remain covered
+  by the widget tests.
+- **Unverified:** native PDF picker/extraction, per-file removal on the device,
+  and live generation through either mode were not exercised. No file was
+  selected and no API request was spent. No commit or push was performed.
+
+## Sprint 3 follow-up — multi-PDF and existing-set generation (18 Nov)
+
+- **Scope:** executed the approved
+  `docs/superpowers/plans/2026-11-18-multi-pdf-existing-set.md` inline with
+  `executing-plans`, task by task and test-first. The design
+  (`2026-11-18-multi-pdf-existing-set-design.md`) kept one AI request for
+  **5–20 questions total** across all documents, rather than a request and quota
+  per file.
+- **Multi-PDF selection:** the picker contract now returns a list and enables
+  multi-select. One to ten files are accepted; more than ten shows an inline
+  error and keeps the previous valid selection. Cancellation returns an empty
+  list and preserves the selection, prepared text, title and pending save
+  retry. Identical paths are deduplicated while equal filenames at different
+  paths remain distinct.
+- **Sequential all-or-nothing extraction:** files are extracted in selection
+  order with an `Extracting n of N: file` progress line. Any failed, scanned or
+  unreadable file names itself, blocks generation and makes no AI request.
+  Combined content is filename-labelled in order and normalized under one
+  shared **60,000-character total limit**; per-file truncation still surfaces
+  the notice.
+- **Explicit import modes:** the editor's saved-set **+ Add Question** now opens
+  a bottom sheet with **Create question** (manual form) and **Generate from
+  PDF**. `PdfImportScreen.existingSet` hides the title/folder fields and shows
+  `Adding to [set]`; the Import PDF tab keeps its default new-set mode,
+  editable metadata and `importStudySet` call. Existing-set mode calls only
+  `addQuestions` and never creates or retitles a set.
+- **Transactional append:** `LibraryRepository.insertQuestions` and
+  `LibraryController.addQuestions` append in order. SQLite computes the next
+  position once and inserts the batch in one transaction, so a duplicate ID or
+  missing target rolls back every row. The controller updates memory and
+  notifies only after repository success; empty input is a no-op.
+- **Review and retry:** the generated review contains only new questions with
+  IDs checked against existing and batch IDs. Its action reads **Save set** for
+  new sets and **Add questions** for appends. A save failure retains the
+  reviewed draft, shows **Retry save**, and repeats only persistence — no
+  second extraction or AI request. A new non-empty selection clears the retry;
+  draft **+ Add Question** stays manual-only.
+- **Red/green evidence:** focused tests first failed on the missing combined-text
+  API, missing batch APIs, absent `existingSet` constructor/`Select PDFs`, and
+  the absent choice sheet, then passed after each task. Final focused results:
+  PDF text preparation **6/6**, controller batch **4/4**, import widget flow
+  **35/35**, and the four affected suites together **81/81**.
+- **Final host gate:** `dart format lib test` — **34 files, 0 changes**;
+  `git diff --check` clean; `flutter analyze` — **No issues found**;
+  `flutter test` — **102/102 passing** (up from 84). No live AI request was
+  made. SQLite remains **schema v4** with no migration.
+- **Android evidence:** the standard
+  `flutter build apk --profile --target-platform android-arm64` passed without
+  overrides and produced a **51.8 MB** APK. `adb install -r` reported
+  **Success** on the connected 2201122G with user data preserved. Device checks
+  confirmed the options → **+ Add Question** choice sheet, existing-set mode
+  from both the dashboard and folder detail (`Adding to L8`, metadata fields
+  hidden), and the Import PDF tab's new-set title/folder fields. Log scan found
+  no Flutter or Android runtime errors.
+- **Unverified:** native multi-file picker behaviour and multi-file extraction
+  on the device were not exercised (the checks stopped before selecting files),
+  and no live generation ran through either mode. Those paths remain covered by
+  fake/host tests only. No commit or push was performed.
+- **Test-surface note:** the 10-file flow and the three dashboard/folder-detail
+  integration tests use the project's phone-sized test viewport, because the
+  default 800×600 surface puts extraction progress and the first card's options
+  button behind the fold/bottom navigation. Production layout was not changed
+  for the tests.
+
+## Sprint 3 correction — genuinely random MCQ options (18 Nov)
+
+- The user correctly identified that the first follow-up's A/B/C/D rotation was
+  deterministic and predictable, not genuinely random.
+- Replaced the rotation with `List.shuffle(Random())` for every newly generated
+  MCQ. The correct answer is tracked by its text after shuffling, and
+  `correctIndex` is recalculated from its new position. The parser accepts an
+  optional seeded `Random` solely to keep tests deterministic; production uses
+  the default random source.
+- The revised regression failed on the old `[0, 1, 2, 3]` sequence and passed
+  with seeded random shuffling. An older normalization assertion was corrected
+  to verify the correct answer text instead of assuming index 0.
+- Final gate: format **34 files, 0 changes**; analysis **0 issues**; tests
+  **84/84**. The standard **51.7 MB** arm64 profile build passed and installed
+  successfully with `adb install -r`. No additional live API request was made.
+  Existing saved sets remain unchanged. No commit or push was performed.
+
+## Sprint 3 follow-up — MCQ positions and final Figma UI (18 Nov)
+
+- **Device-confirmed root cause:** the user's newly generated Chapter 2 set
+  contained six MCQs; all six stored `correct_index = 0`, and the correct answer
+  text was option A in every case. Tracing the parser, draft conversion and
+  SQLite writes showed that each layer preserved the model-provided index. The
+  prompt/parser did not balance answer positions, so the model's repeated index
+  0 reached the quiz unchanged.
+- **Initial test-first fix (superseded by the random-shuffle correction above):**
+  a four-MCQ regression with every model answer at index 0 failed with
+  `[0, 0, 0, 0]`, then passed after parsed MCQs were normalized to cycle target
+  positions A/B/C/D. That deterministic approach preserved the answer text but
+  was predictably ordered, as the user correctly reported.
+- **Final Figma adaptation:** applied the supplied
+  `Sprint_3_AI_Settings_N_Stuff` design to AI Settings, PDF Import and draft
+  review. Added provider/privacy guidance, compact field labels, text Show/Hide,
+  the selected-file card, compact count stepper, extraction/truncation status,
+  unsaved-draft guidance, answer-text previews and draft Edit/Delete actions.
+  Preserved service interfaces, validation, native state and the reviewed-set
+  transaction; unrelated screens were not redesigned.
+- **Verification:** focused generator tests passed **10/10** and AI
+  settings/import/draft widget tests **28/28**. Final format check covered 34
+  files with 0 changes; `flutter analyze` found no issues; the complete suite
+  passed **84/84**. The standard arm64 profile build passed without overrides
+  and produced a **51.7 MB** APK.
+- **Android evidence:** installed the profile APK with `adb install -r` on the
+  connected 2201122G without clearing data. Inspected dashboard, Import PDF and
+  AI Settings screenshots: the revised screens rendered without visible
+  overflow, and existing sets/settings remained present. The user had already
+  confirmed real PDF extraction and live configured-API generation. No new live
+  generation was run in this follow-up to avoid unnecessary API usage, so
+  post-fix live answer ordering remains covered by the regression rather than a
+  second external request. Draft-review behavior remains covered by its widget
+  flows.
+- Temporary database/screenshot artifacts were removed. Pre-existing generated
+  plugin-registrant modifications remain outside this change. No commit or push
+  was performed.
+
 ## Sprint 3 PDF/AI merged to master (17 Nov)
 
 - Fast-forwarded local `master` from `83d2b71` through `e5b6a19` after the final
@@ -492,7 +784,68 @@ avoids redesigning unrelated screens.
 
 ### Sprint 3 (11 Nov – 17 Nov)
 
+**Claude Code (AI coding assistant)**
+- Implemented the math-rendering and LaTeX-generation feature with
+  **subagent-driven development**, not inline: four TDD tasks (pure
+  parser/normalizer, `MathText` with `flutter_math_fork 0.7.4`, read-view
+  integration, AI LaTeX system prompt), each by a fresh implementer followed by
+  an independent reviewer, then a final verification task. Red/green focused
+  evidence covered the missing parser/`MathText`, zero `Math` widgets in the
+  read views, and the absent LaTeX clause; final focused suites were **22/22**,
+  **6/6**, **4/4** and **17/17**. The final gate passed **155/155** after the
+  final-review fixes, with clean
+  format (39 files, 0 changes) and analysis, a **52.5 MB** (55,081,987 bytes)
+  standard arm64 profile build and in-place `adb install -r` **Success**.
+  Verification used fakes and host tests only, with no live AI request; native
+  math rendering on the device and any live generation remain unverified
+  because the device was secure-locked. No rows were migrated (SQLite stays
+  schema v4). No commit or push.
+- Executed the generation-deduplication, per-PDF-cap and PDF-removal plan with
+  **subagent-driven development**, not inline: four TDD tasks, each by a fresh
+  implementer followed by an independent reviewer, then a final verification
+  task. Red/green evidence was captured at each task boundary (missing
+  parameter/control/subtitle failures first, then focused **16/16** generator
+  and **51/51** import-widget green), and the final gate passed **121/121**
+  with clean format and analysis, a **51.8 MB** standard arm64 profile build and
+  in-place `adb install -r` with data preserved. Verification used fakes and
+  host tests only, with no live AI request; native picker/extraction, on-device
+  removal and live generation remain unverified. The device was secure-locked
+  during this check, so the planned on-device empty-state screens were not
+  observable. A final accessibility fix added a 48×48 transparent tap target
+  with a red/green size test, bringing the suite to **122/122** (import widget
+  **52/52**); the **51.8 MB** APK was rebuilt and reinstalled in place. No
+  commit or push.
+- Executed Kimi Code CLI's approved multi-PDF/existing-set plan inline with
+  `executing-plans`, preserving the user's credit/API-saving constraint. Worked
+  test-first through five task boundaries: combined filename-labelled PDF text
+  with a shared 60,000-character limit; repository/controller batch append with
+  SQLite transaction rollback; explicit new-set/existing-set import modes with
+  1–10 file selection, ordered all-or-nothing extraction and save retry; and the
+  editor add-choice sheet with dependency wiring through dashboard and folder
+  detail.
+- Verification used fakes and host tests only, with no live AI request: focused
+  suites **6/6**, **4/4**, **35/35** and **81/81**, then the full gate
+  **102/102**, clean analysis and format, a **51.8 MB** standard arm64 profile
+  build and in-place `adb install -r`. On-device checks covered the choice
+  sheet, both existing-set entry points and the unchanged new-set Import PDF
+  fields; native multi-file picking/extraction and live generation were left
+  explicitly unverified. No commit or push.
+
 **Kimi Code CLI (AI coding assistant)**
+- Accepted the user's correction that deterministic A/B/C/D rotation was not
+  true randomness. Replaced it with per-MCQ `Random()` shuffling, recalculating
+  the correct index from answer text and using seeded randomness in tests. The
+  regression failed on the old cycle before passing; final format/analysis were
+  clean, **84/84 tests** passed, and the rebuilt profile APK installed in place.
+- Investigated the user's Android-generated set directly in SQLite and confirmed
+  that all six MCQs stored answer index 0 with the correct text first. Added a
+  red/green regression and deterministic A/B/C/D option normalization that keeps
+  the correct answer associated with its text. Adapted the supplied Figma export
+  for AI Settings, PDF Import and draft review without changing their workflow.
+  To reduce credit/API use, worked inline, reused the existing theme/services,
+  ran focused suites before one full gate, and skipped another live generation.
+  Final result: **84/84 tests**, clean analysis, standard 51.7 MB profile build,
+  and on-device Import PDF/AI Settings smoke checks with existing data retained.
 - Completed the final-review hardening wave test-first: HTTPS-only validation,
   awaited active-request cancellation with retry coverage, and guarded AI
   Settings loading/save/clear with delayed-store and failure tests. Updated the

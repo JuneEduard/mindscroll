@@ -56,8 +56,8 @@ mechanisms), stays free, and adds AI-assisted question generation.
 | Session summary end screen (score, time, review missed) | ✅ Implemented (Sprint 2) |
 | MCQ + True/False question authoring | ✅ Implemented (Sprint 2) |
 | Optional-folder rich-text notes: create/edit/delete, save in place | ✅ Implemented (Sprint 3) |
-| PDF text extraction | ✅ Implemented (Sprint 3; host-tested, device verification pending) |
-| AI question generation (DeepSeek-compatible API) | ✅ Implemented (Sprint 3; host-tested with fakes, live API verification pending) |
+| PDF text extraction | ✅ Implemented (Sprint 3; user-confirmed on Android) |
+| AI question generation (DeepSeek-compatible API) | ✅ Implemented (Sprint 3; user-confirmed live, randomized MCQ options) |
 | Daily streak tracking logic | 🔜 Sprint 4 |
 
 ## Screens
@@ -171,27 +171,27 @@ flutter analyze
 flutter test
 ```
 
-Final Sprint 3 host gate (17 Nov): formatting changed **0 files**, analysis found
-**0 issues**, and **83/83 tests passed**. Coverage includes existing
+Final Sprint 3 follow-up gate (18 Nov): formatting changed **0 files**, analysis
+found **0 issues**, and **84/84 tests passed**. Coverage includes existing
 dashboard/folder/set/question/reel/notes flows, SQLite round-trips and v1→v4
 migrations, HTTPS-only AI settings validation and delayed/failing stores, PDF
-normalization/truncation, strict mixed-question generation, real timeout
-cancellation with non-overlapping retry, isolated draft editing,
-failure/cancellation boundaries, and one transactional PDF/AI import.
+normalization/truncation, strict mixed-question generation, randomized MCQ
+options with preserved answer text, real timeout cancellation with
+non-overlapping retry, isolated draft editing, failure/cancellation boundaries,
+and one transactional PDF/AI import.
 
-The Android profile flow was previously checked on device for v3→v4 preservation
-and notes behavior. For PDF/AI, built-in Kotlin is now enabled permanently with
-`android.builtInKotlin=true` in `android/gradle.properties`;
-`android.newDsl=false` remains unchanged. The exact standard command
-`flutter build apk --profile --target-platform android-arm64` passes without a
-`-P` override and builds the 41.1 MB arm64 profile APK (43,081,094 bytes) on merged `master`. The documented Android
-15 wireless device was unreachable, so APK installation, secure-settings
-restart persistence, native PDF selection/extraction, fake-endpoint review/save,
-source badge, force-stop/relaunch persistence, and scanned-PDF behavior remain
-**not verified on device**.
+Built-in Kotlin is enabled permanently with `android.builtInKotlin=true` in
+`android/gradle.properties`; `android.newDsl=false` remains unchanged. The exact
+standard command `flutter build apk --profile --target-platform android-arm64`
+passes without a `-P` override and builds the **51.7 MB** arm64 profile APK. It
+was installed in place on the connected Android 15 device; dashboard, Import PDF
+and AI Settings rendered correctly and existing data/settings remained present.
+The user separately confirmed real PDF extraction and live configured-API
+question generation. No second live request was made for the answer-position
+fix; its regression test supplies the post-fix verification.
 
-Live external API verification: not run (no user credentials supplied). Host
-fakes do not prove DeepSeek interoperability.
+The supplied Figma design is now reflected in AI Settings, PDF Import and draft
+review. Existing saved sets are not rewritten by the new MCQ option shuffling.
 
 ## Roadmap (proposal schedule)
 
@@ -199,7 +199,7 @@ fakes do not prove DeepSeek interoperability.
 |---|---|---|---|
 | 28 Oct – 03 Nov | 1.1, 1.2 | Flutter UI & reel feed working and usable | ✅ Done |
 | 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | ✅ Done |
-| 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | ✅ Implementation + 83 host tests done; device/live API checks pending |
+| 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | ✅ Done; 84 tests + user-confirmed Android/live generation |
 | 18 Nov – 27 Nov | 4.2 | Streak tracker completed | 🔜 Not started |
 
 ## Generative AI Usage Acknowledgement
@@ -212,12 +212,12 @@ Generative AI tools were used in the development of this project:
 - **Development assistance** — an AI coding assistant (Kimi Code CLI) was used
   for code generation, bug diagnosis, Figma-export adaptation, tooling, and the
   Sprint 3 PDF/AI settings, extraction, generation, draft-review and transactional
-  import implementation. The Figma prompt and barebones-first strategy are
-  recorded in `docs/progress-log.md`.
+  import implementation. The Figma prompt, final design adaptation, MCQ
+  answer-position diagnosis/fix and verification are recorded in
+  `docs/progress-log.md`.
 - **In-app pipeline** — a user-configured DeepSeek-compatible AI API generates
-  mixed quiz drafts from extracted PDF text at runtime. Generation is validated
-  with host fakes; live external API interoperability remains unverified because
-  no user credentials were supplied.
+  mixed quiz drafts from extracted PDF text at runtime. The user confirmed live
+  generation on Android; automated tests cover validation and random shuffling.
 
 ## License & Credits
 

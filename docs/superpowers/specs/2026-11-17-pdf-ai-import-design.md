@@ -112,6 +112,10 @@ surrounding Markdown code fence if present. It then validates every item:
   true or false; their stored options are exactly `['True', 'False']`.
 - Correct indices are in range, categories default to `General` when blank, and
   explanations default to an empty string when omitted.
+- After validation, every MCQ's full option list is shuffled with `Random()`.
+  `correctIndex` is recalculated from the correct answer text, avoiding model
+  positional bias and predictable rotation without changing question meaning.
+  Tests inject a seeded random source for reproducibility.
 - Duplicate option strings in an MCQ, unknown question types, non-string
   content, and structurally invalid answers reject the response.
 
@@ -142,14 +146,14 @@ set creation continues to work. No SQLite schema change is needed.
 ## Barebones UI Boundary
 
 Use the existing Midnight Violet theme, Inter typography, Material controls,
-safe-area handling, and straightforward single-column layouts. Do not hardcode
-new view colors or add a visual-design package. Reuse the current dashboard,
-settings gear, form fields, buttons, question tiles, and editor form patterns.
+safe-area handling, and straightforward single-column layouts. Reuse the current
+dashboard, settings gear, form fields, buttons, question tiles, and editor form
+patterns. Named success/warning accents follow the supplied Figma design; no
+visual-design package is needed.
 
-This sprint implements functional layout and interaction only. When the Figma
-design is ready, adapt the import and AI Settings screens visually while
-preserving their service interfaces, state transitions, validation, and tests.
-Avoid redesigning unrelated screens.
+The final supplied Figma design was adapted on 18 November for AI Settings, PDF
+Import and draft review while preserving service interfaces, state transitions,
+validation and tests. Unrelated screens were not redesigned.
 
 ## Testing and Verification
 
