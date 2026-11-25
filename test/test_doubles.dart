@@ -1,3 +1,5 @@
+import 'package:mindscroll/controllers/streak_controller.dart';
+import 'package:mindscroll/data/streak_store.dart';
 import 'package:mindscroll/models/ai_settings.dart';
 import 'package:mindscroll/models/question_draft.dart';
 import 'package:mindscroll/models/questions.dart';
@@ -31,3 +33,8 @@ class FakeQuestionGenerator implements QuestionGenerator {
     List<Question> existingQuestions = const [],
   }) async => const [];
 }
+
+/// Unloaded empty streak controller for widget tests that do not exercise
+/// streak state. Getters already return the empty-streak values.
+StreakController emptyStreakController() =>
+    StreakController(store: InMemoryStreakStore());

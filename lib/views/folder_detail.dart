@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../controllers/library_controller.dart';
+import '../controllers/streak_controller.dart';
 import '../data/ai_settings_store.dart';
 import '../models/questions.dart';
 import '../services/pdf_picker.dart';
@@ -22,6 +25,7 @@ class FolderDetailScreen extends StatefulWidget {
     super.key,
     required this.folderId,
     required this.library,
+    required this.streak,
     required this.settingsStore,
     required this.pdfPicker,
     required this.pdfTextService,
@@ -30,6 +34,7 @@ class FolderDetailScreen extends StatefulWidget {
 
   final String folderId;
   final LibraryController library;
+  final StreakController streak;
   final AiSettingsStore settingsStore;
   final PdfPicker pdfPicker;
   final PdfTextService pdfTextService;
@@ -200,7 +205,10 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
       MaterialPageRoute(
         builder: (_) => ReelQuizFeed(
           studySet: studySet,
-          onCompleted: () => _library.markReviewed(studySet.id),
+          onCompleted: () {
+            unawaited(_library.markReviewed(studySet.id));
+            unawaited(widget.streak.recordSessionCompleted());
+          },
         ),
       ),
     );

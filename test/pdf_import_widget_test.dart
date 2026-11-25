@@ -17,6 +17,8 @@ import 'package:mindscroll/views/dashboard.dart';
 import 'package:mindscroll/views/pdf_import_screen.dart';
 import 'package:mindscroll/views/set_editor.dart';
 
+import 'test_doubles.dart' show emptyStreakController;
+
 Future<void> pumpAiSettings(WidgetTester tester, AiSettingsStore store) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -794,6 +796,7 @@ void importFlowTests() {
           theme: mindScrollDarkTheme,
           home: Dashboard(
             library: library,
+            streak: emptyStreakController(),
             settingsStore: store,
             pdfPicker: picker,
             pdfTextService: textService,
@@ -903,6 +906,7 @@ void importFlowTests() {
             theme: mindScrollDarkTheme,
             home: Dashboard(
               library: library,
+              streak: emptyStreakController(),
               settingsStore: store,
               pdfPicker: FakePdfPicker(
                 () async => const [
@@ -1671,6 +1675,7 @@ void importFlowTests() {
           theme: mindScrollDarkTheme,
           home: Dashboard(
             library: library,
+            streak: emptyStreakController(),
             settingsStore: await configuredSettingsStore(),
             pdfPicker: FakePdfPicker(() async => const []),
             pdfTextService: FakePdfTextService(
@@ -1710,6 +1715,7 @@ void importFlowTests() {
           theme: mindScrollDarkTheme,
           home: Dashboard(
             library: library,
+            streak: emptyStreakController(),
             settingsStore: await configuredSettingsStore(),
             pdfPicker: FakePdfPicker(() async => const []),
             pdfTextService: FakePdfTextService(
@@ -1764,6 +1770,7 @@ void importFlowTests() {
             theme: mindScrollDarkTheme,
             home: Dashboard(
               library: library,
+              streak: emptyStreakController(),
               settingsStore: await configuredSettingsStore(),
               pdfPicker: FakePdfPicker(
                 () async => const [

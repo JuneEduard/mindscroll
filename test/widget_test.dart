@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindscroll/controllers/library_controller.dart';
+import 'package:mindscroll/controllers/streak_controller.dart';
 import 'package:mindscroll/data/ai_settings_store.dart';
 import 'package:mindscroll/data/library_repository.dart';
 import 'package:mindscroll/data/seed_content.dart';
@@ -15,20 +16,22 @@ import 'package:mindscroll/views/reel_quiz_feed.dart';
 
 import 'test_doubles.dart';
 
-MindScroll hermeticApp(LibraryController library) => MindScroll(
-  library: library,
-  settingsStore: InMemoryAiSettingsStore(),
-  pdfPicker: const FakePdfPicker(),
-  pdfTextService: const FakePdfTextService(),
-  questionGenerator: const FakeQuestionGenerator(),
-);
+MindScroll hermeticApp(LibraryController library, {StreakController? streak}) =>
+    MindScroll(
+      library: library,
+      streak: streak ?? emptyStreakController(),
+      settingsStore: InMemoryAiSettingsStore(),
+      pdfPicker: const FakePdfPicker(),
+      pdfTextService: const FakePdfTextService(),
+      questionGenerator: const FakeQuestionGenerator(),
+    );
 
 /// Hermetic app instance: LibraryController on the in-memory repository,
 /// seeded exactly like the production SQLite database.
-Future<MindScroll> seededApp() async {
+Future<MindScroll> seededApp({StreakController? streak}) async {
   final library = LibraryController(repository: InMemoryLibraryRepository());
   await library.load();
-  return hermeticApp(library);
+  return hermeticApp(library, streak: streak);
 }
 
 class DelayedNoteRepository extends InMemoryLibraryRepository {

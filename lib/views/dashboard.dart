@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../controllers/library_controller.dart';
+import '../controllers/streak_controller.dart';
 import '../data/ai_settings_store.dart';
 import '../models/questions.dart';
 import '../services/pdf_picker.dart';
@@ -25,6 +28,7 @@ class Dashboard extends StatefulWidget {
   const Dashboard({
     super.key,
     required this.library,
+    required this.streak,
     required this.settingsStore,
     required this.pdfPicker,
     required this.pdfTextService,
@@ -32,6 +36,7 @@ class Dashboard extends StatefulWidget {
   });
 
   final LibraryController library;
+  final StreakController streak;
   final AiSettingsStore settingsStore;
   final PdfPicker pdfPicker;
   final PdfTextService pdfTextService;
@@ -211,7 +216,10 @@ class _DashboardState extends State<Dashboard> {
       MaterialPageRoute(
         builder: (_) => ReelQuizFeed(
           studySet: studySet,
-          onCompleted: () => _library.markReviewed(studySet.id),
+          onCompleted: () {
+            unawaited(_library.markReviewed(studySet.id));
+            unawaited(widget.streak.recordSessionCompleted());
+          },
         ),
       ),
     );
@@ -225,6 +233,7 @@ class _DashboardState extends State<Dashboard> {
         builder: (_) => FolderDetailScreen(
           folderId: folder.id,
           library: _library,
+          streak: widget.streak,
           settingsStore: widget.settingsStore,
           pdfPicker: widget.pdfPicker,
           pdfTextService: widget.pdfTextService,
