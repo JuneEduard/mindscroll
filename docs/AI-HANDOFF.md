@@ -59,7 +59,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 186/186 passing), so any later failure is clearly
+   `flutter test` (currently 187/187 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -74,10 +74,11 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-26 00:50 HKT (UTC+8) by Claude Code
-- **Branch / HEAD:** `master` at `8ad2659` (final Sprint 4 hardening), on top
-  of `a7b6dfe` + `ca57955` (review hardening), `78edcbb` (Sprint 4 docs) and
-  `cd8b7a9` (lint fix), followed by this docs refresh; not pushed.
+- **Last updated:** 2026-11-26 01:20 HKT (UTC+8) by Claude Code
+- **Branch / HEAD:** `master` at `cca9112` (header pill correction), on top of
+  `8ad2659` (final Sprint 4 hardening), `a7b6dfe` + `ca57955` (review
+  hardening), `78edcbb` (Sprint 4 docs) and `cd8b7a9` (lint fix), followed by
+  this docs refresh; not pushed.
 - **Working tree:** clean after this docs commit except the four
   line-ending-only generated registrant modifications under `linux/flutter/`
   and `windows/flutter/` that predate this work and remain outside every
@@ -92,21 +93,24 @@ the other assistant has edited it.
   2.5.5, foundation 2.6.2, linux 2.4.1, platform interface 2.4.2, web 2.4.3,
   windows 2.4.1). Earlier `flutter_math_fork: ^0.7.4` (transitive `tuple 2.0.2`,
   `nested 1.0.0`, `provider 6.1.5+1`) remains. No other dependency was added.
-- **Verification (2026-11-26 00:50, final):** Dart format — 47 files, 0 changes;
+- **Verification (2026-11-26 01:20, final):** Dart format — 47 files, 0 changes;
   `--set-exit-if-changed` exit 0; `flutter analyze` — no issues;
-  `flutter test` — **186/186 passing** (155 → 186; streak model 9, store 7,
-  controller 6, widgets 9). Standard arm64 profile build, rebuilt after the
-  final hardening, passed without overrides (**53.1 MB**, 55,715,104 bytes);
-  `adb install -r` reported **Success** at 00:48 with `firstInstallTime`
-  unchanged at 2026-11-08. No live AI request was made.
+  `flutter test` — **187/187 passing** (155 → 187; streak model 9, store 7,
+  controller 6, widgets 10). Standard arm64 profile build, rebuilt after the
+  final hardening and the header pill correction, passed without overrides
+  (**53.1 MB**, 55,715,104 bytes); `adb install -r` reported **Success** at
+  01:16 with `firstInstallTime` unchanged at 2026-11-08. No live AI request was
+  made.
 - **Android/live evidence:** The device
-  (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`, 2201122G) was screen-off and
-  secure-locked (`mAwake=false`, `mDreamingLockscreen=true`,
-  `isKeyguardShowing=true`), so no on-device screen could be inspected and the
-  pill, details sheet, single daily increment, relaunch persistence and
-  `Studied today` status remain **unverified** on device. The final installed
-  app launched via its launcher intent with no Flutter/AndroidRuntime errors in
-  the filtered log.
+  (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`, 2201122G) was awake and
+  unlocked (`mAwake=true`, `isKeyguardShowing=false`) during the final check.
+  The dashboard header was confirmed visually: `MindScroll` stays on one line
+  and the compact pill opens the details sheet with the zero-state copy,
+  longest streak, explainer and `Got it`. The single daily increment, relaunch
+  persistence and `Studied today` status were not exercised, to avoid changing
+  the user's streak data, and remain **unverified** on device. The final
+  installed app launched via its launcher intent with no Flutter/AndroidRuntime
+  errors in the filtered log.
 - **Data safety:** SQLite remains **schema v4**; no rows were migrated,
   rewritten or regenerated, and no push occurred.
 - **Sprint status:** Sprints 1–4 complete, including the math-rendering and
@@ -126,21 +130,26 @@ the other assistant has edited it.
   cleanly: wiring tests assert both `markReviewed` and the streak update, the
   zero-state sheet/`Got it`/`1 day`/exact explainer are covered, the raw
   `YYYY-MM-DD` key is pinned, and the pill/longest row guard large text.
-- Optional checks not yet observed: the pill/details sheet, single daily
-  increment, relaunch persistence and `Studied today` status on the physical
-  device; on-device math typesetting; native multi-file PDF
-  picking/extraction, per-file removal and a live generation through either
-  PDF/AI mode. These are covered by host/fake tests only; do not spend an API
-  request solely for verification.
-- The device was secure-locked during this verification, so no on-device
-  screen could be inspected.
+- The user reported that the enlarged streak pill pushed the app title onto a
+  second line. Root cause: the pill's `Container` used `alignment` with bounded
+  min/max constraints, so it expanded to 180×76 instead of shrink-wrapping.
+  `cca9112` keeps a transparent 48dp hit area around a compact pill and
+  ellipsizes the title rather than wrapping it. The Inter-metric regression
+  failed at 180 wide and passes at 131×48 with a 26dp single-line title; the
+  header and details sheet were visually confirmed on the unlocked device.
+- Optional checks not yet observed: the single daily increment, relaunch
+  persistence and `Studied today` status on the physical device; on-device
+  math typesetting; native multi-file PDF picking/extraction, per-file removal
+  and a live generation through either PDF/AI mode. These are covered by
+  host/fake tests only; do not spend an API request solely for verification.
 - `StudySet.lastReviewed` is still a display string; a future timestamp
   migration must use schema v5.
 
 ## Next steps
 
-1. Optionally verify the streak pill, details sheet, one-increment-per-day rule
-   and relaunch persistence on an unlocked device when one is next available.
+1. Optionally verify the one-increment-per-day rule, relaunch persistence and
+   `Studied today` (the pill and details sheet were confirmed visually) without
+   disturbing the user's streak data.
 2. Optionally verify math typesetting and the native PDF/AI flows on device; do
    not spend a live API request solely for verification.
 3. Start the next sprint only when explicitly scheduled.
@@ -159,6 +168,26 @@ the other assistant has edited it.
   with no `-P` override. A successful APK build is not device verification.
 
 ## Handoff log (newest first)
+
+### 2026-11-26 01:20 HKT — Claude Code (streak header layout correction)
+
+- User-reported UI bug: the streak pill was too large and wrapped `MindScroll`
+  onto a second line. Root cause confirmed by an Inter-metric probe: the pill's
+  `Container` combined `alignment` with bounded min/max constraints and
+  expanded to **180×76** while its label was only ~111×12, leaving the title
+  88dp wide and two lines tall.
+- `cca9112` replaces it with a compact shrink-wrapped pill (~131×28) inside a
+  transparent 48dp-tall hit area (48dp target preserved) and ellipsizes the
+  title instead of wrapping it. Regression: **RED** at pill 180 wide, **GREEN**
+  at 131×48 with a 26dp single-line title. A focused probe measured the same
+  geometry; the temporary probe was removed.
+- Final gate: format 47 files/0 changes; `flutter analyze` clean; `flutter test`
+  **187/187** (one new regression). APK rebuilt **53.1 MB** (55,715,104 bytes);
+  `adb install -r` **Success** at 01:16, `firstInstallTime` unchanged.
+- The device was awake and unlocked for this check. The dashboard header and
+  details sheet were visually confirmed; no quiz was completed, so the user's
+  streak data was untouched. Single-increment/relaunch persistence remain
+  unverified. No live AI request; SQLite stays schema v4; nothing pushed.
 
 ### 2026-11-26 00:50 HKT — Claude Code (Sprint 4 final review hardening)
 

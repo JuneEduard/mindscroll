@@ -60,12 +60,21 @@
   `markReviewed` persisted the review label; the zero-state sheet, `Got it`
   dismissal, `1 day` singular, exact explainer and raw `YYYY-MM-DD` storage
   format are pinned; the pill and longest-streak row gained large-text guards
-  (bounded pill width, single-line ellipsis, expanded label); the README model
-  tree and handoff commit anchors were clarified.
+  (single-line ellipsis and an expanded label); the README model tree and
+  handoff commit anchors were clarified.
+- **Header correction (26 Nov, user-reported):** the pill's `Container`
+  combined `alignment` with bounded min/max constraints, so it expanded to
+  **180×76** — half the header width and the full row height — while its label
+  was only about 111×12. That left the title 88dp and wrapped `MindScroll` to
+  two lines. The coloured pill now shrink-wraps to about **131×28** inside a
+  transparent **131×48** hit area (48dp target preserved), and the title is
+  single-line with ellipsis. A regression loading the bundled Inter fonts
+  failed at 180 wide before the fix and passes at 131×48 with a 26dp
+  single-line title afterwards.
 - **Final gate (26 Nov):** `dart format lib test` — 47 files, 0 changes; the
   `--set-exit-if-changed` check exited 0 with 0 changes; `flutter analyze` —
-  **No issues found!**; `flutter test` — **186/186 passing** (155 previous + 31
-  streak tests: model 9, store 7, controller 6, widgets 9). The gate initially
+  **No issues found!**; `flutter test` — **187/187 passing** (155 previous + 32
+  streak tests: model 9, store 7, controller 6, widgets 10). The gate initially
   surfaced one `prefer_initializing_formals` info in
   `streak_controller.dart`; a behavior-preserving `required this._store`
   initializing formal (public `store:` call sites unchanged) was committed
@@ -73,14 +82,16 @@
 - **Android evidence:** the standard
   `flutter build apk --profile --target-platform android-arm64` succeeded with
   no `-P` override and produced a **53.1 MB** APK (55,715,104 bytes), rebuilt
-  after the final hardening changes; `adb install -r` reported **Success** at
-  00:48 and the app data was preserved (`firstInstallTime` unchanged at
-  2026-11-08). The device was screen-off and secure-locked (`mAwake=false`,
-  `mDreamingLockscreen=true`, `isKeyguardShowing=true`), so the pill, details
-  sheet, single daily increment, relaunch persistence and `Studied today`
-  checks could not be observed and remain **unverified** on device. The
-  installed app launched with no Flutter/AndroidRuntime errors in the filtered
-  log. No live AI request was made.
+  after the final hardening and again after the header correction; `adb
+  install -r` reported **Success** at 01:16 and the app data was preserved
+  (`firstInstallTime` unchanged at 2026-11-08). The device was unlocked during
+  this check (`mAwake=true`, `isKeyguardShowing=false`), and the dashboard
+  header (single-line title, compact pill) and the details sheet were visually
+  confirmed. The single daily increment, relaunch persistence and `Studied
+  today` checks were not exercised to avoid altering the user's streak data and
+  remain **unverified** on device. The installed app launched with no
+  Flutter/AndroidRuntime errors in the filtered log. No live AI request was
+  made.
 - **Data safety:** SQLite remains **schema v4**; no migration was added and no
   saved rows were migrated or rewritten. Streak state is separate in Shared
   Preferences. Nothing was pushed.
@@ -879,16 +890,20 @@ avoids redesigning unrelated screens.
   details sheet), each by a fresh implementer followed by an independent
   reviewer, then this final verification/documentation task. Red/green focused
   evidence: model **9/9**, store **7/7**, controller **6/6**, wiring **81**,
-  pill/sheet **35/35**. The final gate passed **186/186** tests (155 → 186),
+  pill/sheet **35/35**. The final gate passed **187/187** tests (155 → 187),
   with format 47 files/0 changes and clean analysis; the standard arm64 profile
   build and in-place install evidence are recorded in the Sprint 4 section
   above. A whole-branch review returned READY TO MERGE with no
   Critical/Important findings; its hardening items were applied and re-reviewed
   cleanly (markReviewed assertions, zero-state sheet/dismissal, exact copy and
-  date-format pins, large-text guards, docs precision). No live AI request was
-  made; on-device UI checks are recorded only to the extent they were actually
-  possible. SQLite stays schema v4, no saved rows were rewritten, and nothing
-  was pushed.
+  date-format pins, large-text guards, docs precision). The user then reported
+  that the enlarged pill had pushed the app title onto a second line; the
+  pill's `Container` was expanding to 180×76 under bounded constraints, so it
+  now shrink-wraps inside a transparent 48dp hit area, with an Inter-metric
+  regression and on-device confirmation of the header and sheet. No live AI
+  request was made; on-device checks are recorded only to the extent they were
+  actually possible. SQLite stays schema v4, no saved rows were rewritten, and
+  nothing was pushed.
 
 ### Sprint 3 (11 Nov – 17 Nov)
 

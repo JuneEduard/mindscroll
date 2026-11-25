@@ -185,8 +185,8 @@ flutter test
 ```
 
 Final Sprint 4 gate (26 Nov): formatting changed **0 files**, analysis found
-**0 issues**, and **186/186 tests passed** (155 previous plus 31 new streak
-tests: model 9, store 7, controller 6, widgets 9). Coverage includes existing
+**0 issues**, and **187/187 tests passed** (155 previous plus 32 new streak
+tests: model 9, store 7, controller 6, widgets 10). Coverage includes existing
 dashboard/folder/set/question/reel/notes flows, SQLite round-trips and v1→v4
 migrations, HTTPS-only AI settings validation and delayed/failing stores, PDF
 normalization/truncation, strict mixed-question generation, randomized MCQ
@@ -202,14 +202,16 @@ Built-in Kotlin is enabled permanently with `android.builtInKotlin=true` in
 `android/gradle.properties`; `android.newDsl=false` remains unchanged. The exact
 standard command `flutter build apk --profile --target-platform android-arm64`
 passes without a `-P` override and builds the **53.1 MB** arm64 profile APK
-(55,715,104 bytes), rebuilt after the final streak hardening changes. `adb
-install -r` reported **Success** on the connected Android 15 device and
-`firstInstallTime` stayed 2026-11-08, so existing app data was preserved. The device was screen-off and secure-locked
-(`mAwake=false`, `mDreamingLockscreen=true`, `isKeyguardShowing=true`), so the
-streak pill and details sheet, the one-increment-per-day rule, relaunch
-persistence and math typesetting could not be inspected on screen. The user
-earlier confirmed real PDF extraction and live configured-API question
-generation; no live AI request was made for Sprint 4.
+(55,715,104 bytes), rebuilt after the final streak hardening and the header
+pill correction. `adb install -r` reported **Success** on the connected
+Android 15 device and `firstInstallTime` stayed 2026-11-08, so existing app
+data was preserved. With the device unlocked, the dashboard was inspected: the
+title stays on one line and the compact streak pill opens the details sheet
+correctly. The one-increment-per-day rule and relaunch persistence were not
+exercised, to avoid changing the user's streak data, and on-device math
+typesetting remains unverified. The user earlier confirmed real PDF extraction
+and live configured-API question generation; no live AI request was made for
+Sprint 4.
 
 The supplied Figma design is now reflected in AI Settings, PDF Import and draft
 review. Existing saved sets are not rewritten by the new MCQ option shuffling.
@@ -221,7 +223,7 @@ review. Existing saved sets are not rewritten by the new MCQ option shuffling.
 | 28 Oct – 03 Nov | 1.1, 1.2 | Flutter UI & reel feed working and usable | ✅ Done |
 | 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | ✅ Done |
 | 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | ✅ Done; 84 tests + user-confirmed Android/live generation |
-| 18 Nov – 27 Nov | 4.2 | Streak tracker completed | ✅ Done; 186 tests |
+| 18 Nov – 27 Nov | 4.2 | Streak tracker completed | ✅ Done; 187 tests |
 
 ## Generative AI Usage Acknowledgement
 
