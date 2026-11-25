@@ -53,6 +53,15 @@ void usePhoneViewport(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+Future<void> openManualQuestionForm(WidgetTester tester) async {
+  await tester.tap(find.text('+ Add Question'));
+  await tester.pumpAndSettle();
+  expect(find.text('Create question'), findsOneWidget);
+  expect(find.text('Generate from PDF'), findsOneWidget);
+  await tester.tap(find.text('Create question'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('Dashboard renders per Figma design', (
     WidgetTester tester,
@@ -214,8 +223,7 @@ void main() {
     // Set editor lists the 3 seeded questions.
     expect(find.text('3 Questions'), findsOneWidget);
 
-    await tester.tap(find.text('+ Add Question'));
-    await tester.pumpAndSettle();
+    await openManualQuestionForm(tester);
 
     // Fields in order: category, prompt, options A–D, explanation.
     final fields = find.byType(TextField);
@@ -363,8 +371,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit questions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('+ Add Question'));
-    await tester.pumpAndSettle();
+    await openManualQuestionForm(tester);
 
     await tester.tap(find.text('True or false'));
     await tester.pumpAndSettle();

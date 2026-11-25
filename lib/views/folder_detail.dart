@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../controllers/library_controller.dart';
+import '../data/ai_settings_store.dart';
 import '../models/questions.dart';
+import '../services/pdf_picker.dart';
+import '../services/pdf_text_service.dart';
+import '../services/question_generator.dart';
 import '../theme/mindscroll_theme.dart';
 import 'create_sheet.dart';
 import 'reel_quiz_feed.dart';
@@ -18,10 +22,18 @@ class FolderDetailScreen extends StatefulWidget {
     super.key,
     required this.folderId,
     required this.library,
+    required this.settingsStore,
+    required this.pdfPicker,
+    required this.pdfTextService,
+    required this.questionGenerator,
   });
 
   final String folderId;
   final LibraryController library;
+  final AiSettingsStore settingsStore;
+  final PdfPicker pdfPicker;
+  final PdfTextService pdfTextService;
+  final QuestionGenerator questionGenerator;
 
   @override
   State<FolderDetailScreen> createState() => _FolderDetailScreenState();
@@ -141,8 +153,14 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
         await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                SetEditorScreen(setId: studySet.id, library: _library),
+            builder: (_) => SetEditorScreen(
+              setId: studySet.id,
+              library: _library,
+              settingsStore: widget.settingsStore,
+              pdfPicker: widget.pdfPicker,
+              pdfTextService: widget.pdfTextService,
+              questionGenerator: widget.questionGenerator,
+            ),
           ),
         );
       case StudySetAction.delete:

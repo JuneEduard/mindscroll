@@ -489,6 +489,134 @@ void main() {
     await migrated.close();
   });
 
+  test('batch questions append in order and survive restart', () async {
+    final repo = SqliteLibraryRepository(databaseName: dbPath);
+    await repo.insertFolder(const StudyFolder(id: 'batch', name: 'Batch'));
+    await repo.insertStudySet(
+      const StudySet(
+        id: 'batch-set',
+        title: 'Original title',
+        folderId: 'batch',
+        source: StudySetSource.manual,
+        questions: [
+          Question(
+            id: 'existing',
+            category: 'General',
+            prompt: 'Existing',
+            options: ['A', 'B', 'C', 'D'],
+            correctIndex: 0,
+            explanation: '',
+          ),
+        ],
+      ),
+    );
+    await repo.insertQuestions('batch-set', const [
+      Question(
+        id: 'new-1',
+        category: 'General',
+        prompt: 'First new',
+        options: ['A', 'B', 'C', 'D'],
+        correctIndex: 1,
+        explanation: '',
+      ),
+      Question(
+        id: 'new-2',
+        category: 'General',
+        prompt: 'Second new',
+        options: ['A', 'B', 'C', 'D'],
+        correctIndex: 2,
+        explanation: '',
+      ),
+    ]);
+    await repo.close();
+
+    final reopened = SqliteLibraryRepository(databaseName: dbPath);
+    final saved = (await reopened.loadStudySets()).singleWhere(
+      (set) => set.id == 'batch-set',
+    );
+    expect(saved.questions.map((question) => question.id), [
+      'existing',
+      'new-1',
+      'new-2',
+    ]);
+    expect(saved.title, 'Original title');
+    expect(saved.source, StudySetSource.manual);
+    await reopened.close();
+  });
+
+  test(
+    'duplicate ID rolls back the whole batch and missing target writes nothing',
+    () async {
+      final repo = SqliteLibraryRepository(databaseName: dbPath);
+      await repo.insertFolder(
+        const StudyFolder(id: 'rollback', name: 'Rollback'),
+      );
+      await repo.insertStudySet(
+        const StudySet(
+          id: 'rollback-set',
+          title: 'Keep unchanged',
+          folderId: 'rollback',
+          source: StudySetSource.manual,
+          questions: [
+            Question(
+              id: 'existing',
+              category: 'General',
+              prompt: 'Existing',
+              options: ['A', 'B', 'C', 'D'],
+              correctIndex: 0,
+              explanation: '',
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        () => repo.insertQuestions('rollback-set', const [
+          Question(
+            id: 'would-be-new',
+            category: 'General',
+            prompt: 'Must roll back',
+            options: ['A', 'B', 'C', 'D'],
+            correctIndex: 0,
+            explanation: '',
+          ),
+          Question(
+            id: 'existing',
+            category: 'General',
+            prompt: 'Duplicate',
+            options: ['A', 'B', 'C', 'D'],
+            correctIndex: 0,
+            explanation: '',
+          ),
+        ]),
+        throwsA(isA<DatabaseException>()),
+      );
+      expect(
+        () => repo.insertQuestions('deleted-set', const [
+          Question(
+            id: 'orphan',
+            category: 'General',
+            prompt: 'Must not persist',
+            options: ['A', 'B', 'C', 'D'],
+            correctIndex: 0,
+            explanation: '',
+          ),
+        ]),
+        throwsA(isA<StateError>()),
+      );
+
+      final saved = (await repo.loadStudySets()).singleWhere(
+        (set) => set.id == 'rollback-set',
+      );
+      expect(saved.questions.map((question) => question.id), ['existing']);
+      expect(
+        (await repo.loadStudySets()).any((set) => set.id == 'deleted-set'),
+        isFalse,
+      );
+      await repo.close();
+    },
+  );
+
   test(
     'v3 database with existing v4 note columns opens without data loss',
     () async {

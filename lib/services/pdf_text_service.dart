@@ -1,5 +1,7 @@
 import 'package:read_pdf_text/read_pdf_text.dart';
 
+import 'pdf_picker.dart';
+
 class PreparedPdfText {
   final String text;
   final bool truncated;
@@ -25,6 +27,27 @@ PreparedPdfText preparePdfText(String raw) {
   final breakAt = normalized.lastIndexOf(' ', limit);
   final end = breakAt > 0 ? breakAt : limit;
   return PreparedPdfText(normalized.substring(0, end).trim(), true);
+}
+
+class PreparedPdfDocument {
+  final PickedPdf file;
+  final PreparedPdfText prepared;
+
+  const PreparedPdfDocument({required this.file, required this.prepared});
+}
+
+PreparedPdfText prepareCombinedPdfText(List<PreparedPdfDocument> documents) {
+  final combined = preparePdfText(
+    [
+      for (final document in documents)
+        'File: ${document.file.name}\n${document.prepared.text}',
+    ].join('\n\n'),
+  );
+  return PreparedPdfText(
+    combined.text,
+    combined.truncated ||
+        documents.any((document) => document.prepared.truncated),
+  );
 }
 
 abstract class PdfTextService {

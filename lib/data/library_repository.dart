@@ -25,6 +25,10 @@ abstract class LibraryRepository {
   Future<void> deleteStudySet(String studySetId);
 
   Future<void> insertQuestion(String studySetId, Question question);
+
+  /// Appends questions in list order. Empty input is a no-op; failure persists none.
+  Future<void> insertQuestions(String studySetId, List<Question> questions);
+
   Future<void> updateQuestion(String studySetId, Question question);
   Future<void> deleteQuestion(String questionId);
 
@@ -94,6 +98,27 @@ class InMemoryLibraryRepository implements LibraryRepository {
   @override
   Future<void> insertQuestion(String studySetId, Question question) async {
     _replaceQuestions(studySetId, (questions) => [...questions, question]);
+  }
+
+  @override
+  Future<void> insertQuestions(
+    String studySetId,
+    List<Question> questions,
+  ) async {
+    if (questions.isEmpty) return;
+    final index = studySets.indexWhere((set) => set.id == studySetId);
+    if (index < 0) throw StateError('Study set not found');
+    final usedIds = studySets[index].questions
+        .map((question) => question.id)
+        .toSet();
+    for (final question in questions) {
+      if (!usedIds.add(question.id)) {
+        throw StateError('Question IDs must be unique');
+      }
+    }
+    studySets[index] = studySets[index].copyWith(
+      questions: [...studySets[index].questions, ...questions],
+    );
   }
 
   @override

@@ -7,24 +7,28 @@ class PickedPdf {
 }
 
 abstract class PdfPicker {
-  Future<PickedPdf?> pickPdf();
+  Future<List<PickedPdf>> pickPdfs();
 }
 
 class FilePdfPicker implements PdfPicker {
   @override
-  Future<PickedPdf?> pickPdf() async {
+  Future<List<PickedPdf>> pickPdfs() async {
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['pdf'],
+      allowMultiple: true,
     );
-    final file = result?.files.single;
-    if (file == null) return null;
-    final path = file.path;
-    if (path == null) {
-      throw const FormatException(
-        'The selected PDF has no readable local path',
-      );
-    }
-    return PickedPdf(name: file.name, path: path);
+    final files = result?.files ?? <PlatformFile>[];
+    return [
+      for (final file in files)
+        PickedPdf(
+          name: file.name,
+          path:
+              file.path ??
+              (throw FormatException(
+                '${file.name} has no readable local path',
+              )),
+        ),
+    ];
   }
 }

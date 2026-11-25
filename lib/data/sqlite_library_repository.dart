@@ -283,6 +283,36 @@ class SqliteLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<void> insertQuestions(
+    String studySetId,
+    List<Question> questions,
+  ) async {
+    if (questions.isEmpty) return;
+    final db = await _database();
+    await db.transaction((txn) async {
+      final target = await txn.query(
+        'study_sets',
+        columns: const ['id'],
+        where: 'id = ?',
+        whereArgs: [studySetId],
+      );
+      if (target.isEmpty) throw StateError('Study set not found');
+      final result = await txn.rawQuery(
+        'SELECT COALESCE(MAX(position), -1) + 1 AS next '
+        'FROM questions WHERE set_id = ?',
+        [studySetId],
+      );
+      final firstPosition = result.first['next'] as int;
+      for (var index = 0; index < questions.length; index++) {
+        await txn.insert(
+          'questions',
+          _questionRow(studySetId, questions[index], firstPosition + index),
+        );
+      }
+    });
+  }
+
+  @override
   Future<void> updateQuestion(String studySetId, Question question) async {
     final db = await _database();
     await db.update(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:mindscroll/models/ai_settings.dart';
 import 'package:mindscroll/models/question_draft.dart';
@@ -37,6 +38,7 @@ abstract class QuestionGenerator {
     required AiSettings settings,
     required String text,
     required int count,
+    List<Question> existingQuestions = const [],
   });
 }
 
@@ -117,6 +119,7 @@ class DeepSeekQuestionGenerator implements QuestionGenerator {
     required AiSettings settings,
     required String text,
     required int count,
+    List<Question> existingQuestions = const [],
   }) async {
     try {
       if (!settings.configured) {
@@ -136,8 +139,7 @@ class DeepSeekQuestionGenerator implements QuestionGenerator {
               'messages': [
                 {
                   'role': 'system',
-                  'content':
-                      'Return only a JSON array of exactly $count questions. Include both mcq and trueFalse. Use fields type, category, prompt, options, correctIndex, explanation; trueFalse may use answer.',
+                  'content': _buildSystemPrompt(count, existingQuestions),
                 },
                 {'role': 'user', 'content': text},
               ],
@@ -157,7 +159,10 @@ class DeepSeekQuestionGenerator implements QuestionGenerator {
       }
       final envelope = jsonDecode(response.body);
       final content = envelope['choices'][0]['message']['content'] as String;
-      return parseGeneratedQuestions(content, count);
+      return _removeDuplicatePrompts(
+        parseGeneratedQuestions(content, count),
+        existingQuestions,
+      );
     } catch (error) {
       final secret = settings.apiKey.trim();
       final raw = error.toString();
@@ -167,7 +172,68 @@ class DeepSeekQuestionGenerator implements QuestionGenerator {
   }
 }
 
-List<QuestionDraft> parseGeneratedQuestions(String content, int count) {
+const _existingPromptLimit = 100;
+const _existingPromptCharacters = 200;
+
+String _buildSystemPrompt(int count, List<Question> existingQuestions) {
+  final buffer = StringBuffer(
+    'Return only a JSON array of exactly $count questions. Include both mcq '
+    'and trueFalse. Use fields type, category, prompt, options, correctIndex, '
+    'explanation; trueFalse may use answer.',
+  );
+  buffer.write(
+    ' Every mathematical expression must be LaTeX: wrap inline math in '
+    '\$...\$ and standalone equations in \$\$...\$\$. Use commands such as '
+    r'\int, \frac, \sqrt, \sum, \infty, \omega, \pi, \tau, \alpha, and '
+    r'limits such as \int_{a}^{b}. Do not write mathematical operations as '
+    'words (for example, write \$\\int_{a}^{b} f(t)\\,dt\$, not "integral '
+    'from a to b of f(t) dt"), and do not use raw ^{...} or _{...} outside '
+    'math delimiters. Use LaTeX in the prompt, every option, and the '
+    'explanation. Do not use LaTeX environments, packages, or macros beyond '
+    'common commands.',
+  );
+  if (existingQuestions.isEmpty) return buffer.toString();
+
+  final start = existingQuestions.length <= _existingPromptLimit
+      ? 0
+      : existingQuestions.length - _existingPromptLimit;
+  buffer.write(
+    '\n\nDo not repeat or closely paraphrase any of the existing '
+    'questions. Generate only new questions.\nExisting questions:\n',
+  );
+  for (var index = start; index < existingQuestions.length; index++) {
+    final question = existingQuestions[index];
+    final prompt = question.prompt.length <= _existingPromptCharacters
+        ? question.prompt
+        : question.prompt.substring(0, _existingPromptCharacters);
+    final type = question.type == QuestionType.trueFalse ? 'True/False' : 'MCQ';
+    buffer.writeln('- [$type | ${question.category}] $prompt');
+  }
+  return buffer.toString();
+}
+
+List<QuestionDraft> _removeDuplicatePrompts(
+  List<QuestionDraft> drafts,
+  List<Question> existingQuestions,
+) {
+  final seen = {
+    for (final question in existingQuestions) _normalizePrompt(question.prompt),
+  };
+  final unique = <QuestionDraft>[];
+  for (final draft in drafts) {
+    if (seen.add(_normalizePrompt(draft.prompt))) unique.add(draft);
+  }
+  return unique;
+}
+
+String _normalizePrompt(String prompt) =>
+    prompt.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+List<QuestionDraft> parseGeneratedQuestions(
+  String content,
+  int count, {
+  Random? random,
+}) {
   final fence = RegExp(r'^```(?:json)?\s*([\s\S]*?)\s*```$')
       .firstMatch(content.trim());
   final decoded = jsonDecode(fence?.group(1) ?? content);
@@ -177,6 +243,13 @@ List<QuestionDraft> parseGeneratedQuestions(String content, int count) {
     );
   }
   final drafts = [for (final item in decoded) _parseQuestion(item)];
+  final randomizer = random ?? Random();
+  for (var i = 0; i < drafts.length; i++) {
+    final draft = drafts[i];
+    if (draft.type == QuestionType.mcq) {
+      drafts[i] = _shuffleMcqOptions(draft, randomizer);
+    }
+  }
   if (!drafts.any((q) => q.type == QuestionType.mcq) ||
       !drafts.any((q) => q.type == QuestionType.trueFalse)) {
     throw const QuestionGenerationException(
@@ -184,6 +257,19 @@ List<QuestionDraft> parseGeneratedQuestions(String content, int count) {
     );
   }
   return drafts;
+}
+
+QuestionDraft _shuffleMcqOptions(QuestionDraft draft, Random random) {
+  final correctAnswer = draft.options[draft.correctIndex];
+  final options = List<String>.of(draft.options)..shuffle(random);
+  return QuestionDraft(
+    category: draft.category,
+    prompt: draft.prompt,
+    type: draft.type,
+    options: options,
+    correctIndex: options.indexOf(correctAnswer),
+    explanation: draft.explanation,
+  );
 }
 
 QuestionDraft _parseQuestion(Object? item) {

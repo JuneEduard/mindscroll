@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../controllers/quiz_controller.dart';
 import '../theme/mindscroll_theme.dart';
+import 'math_text.dart';
 
 /// Session end screen — the extra last page of the reel's PageView, reached
 /// by swiping up on the final question. Metrics are session-only (score,
@@ -235,7 +236,7 @@ class _MissedQuestionTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    MathText(
                       prompt,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

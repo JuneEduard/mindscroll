@@ -101,8 +101,14 @@ class _DashboardState extends State<Dashboard> {
         await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                SetEditorScreen(setId: studySet.id, library: _library),
+            builder: (_) => SetEditorScreen(
+              setId: studySet.id,
+              library: _library,
+              settingsStore: widget.settingsStore,
+              pdfPicker: widget.pdfPicker,
+              pdfTextService: widget.pdfTextService,
+              questionGenerator: widget.questionGenerator,
+            ),
           ),
         );
       case StudySetAction.delete:
@@ -216,8 +222,14 @@ class _DashboardState extends State<Dashboard> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            FolderDetailScreen(folderId: folder.id, library: _library),
+        builder: (_) => FolderDetailScreen(
+          folderId: folder.id,
+          library: _library,
+          settingsStore: widget.settingsStore,
+          pdfPicker: widget.pdfPicker,
+          pdfTextService: widget.pdfTextService,
+          questionGenerator: widget.questionGenerator,
+        ),
       ),
     );
   }

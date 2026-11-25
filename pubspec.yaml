@@ -36,6 +36,8 @@ dependencies:
   file_picker: ^11.0.2
   read_pdf_text: ^0.3.0
   flutter_secure_storage: ^9.2.4
+  # Pure-Dart LaTeX renderer for quiz math (no WebView).
+  flutter_math_fork: ^0.7.4
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.

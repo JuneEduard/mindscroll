@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../controllers/quiz_controller.dart';
 import '../models/questions.dart';
+import 'math_text.dart';
 import 'session_summary.dart';
 
 /// Full-screen vertical snap-scrolling quiz reel.
@@ -157,7 +158,7 @@ class _QuizCard extends StatelessWidget {
                     const SizedBox(height: 20),
                     _CategoryChip(label: question.category),
                     const SizedBox(height: 20),
-                    Text(
+                    MathText(
                       question.prompt,
                       style: const TextStyle(
                         fontSize: 22,
@@ -341,7 +342,7 @@ class _OptionTile extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Text(
+                child: MathText(
                   label,
                   style: const TextStyle(fontSize: 15, height: 1.25),
                 ),
@@ -422,7 +423,7 @@ class _ExplanationCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
+          MathText(
             question.explanation,
             style: TextStyle(
               color: colors.onSurface,

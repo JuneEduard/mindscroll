@@ -157,6 +157,14 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
+  Future<void> addQuestions(String studySetId, List<Question> questions) async {
+    if (questions.isEmpty) return;
+    final set = setById(studySetId);
+    if (set == null) throw StateError('Study set not found');
+    await repository.insertQuestions(studySetId, questions);
+    _replaceSet(set.copyWith(questions: [...set.questions, ...questions]));
+  }
+
   Future<void> deleteQuestion(String setId, String questionId) async {
     final set = setById(setId);
     if (set == null) return;

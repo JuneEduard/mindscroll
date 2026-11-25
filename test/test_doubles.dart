@@ -1,5 +1,6 @@
 import 'package:mindscroll/models/ai_settings.dart';
 import 'package:mindscroll/models/question_draft.dart';
+import 'package:mindscroll/models/questions.dart';
 import 'package:mindscroll/services/pdf_picker.dart';
 import 'package:mindscroll/services/pdf_text_service.dart';
 import 'package:mindscroll/services/question_generator.dart';
@@ -8,7 +9,7 @@ class FakePdfPicker implements PdfPicker {
   const FakePdfPicker();
 
   @override
-  Future<PickedPdf?> pickPdf() async => null;
+  Future<List<PickedPdf>> pickPdfs() async => const [];
 }
 
 class FakePdfTextService implements PdfTextService {
@@ -27,5 +28,6 @@ class FakeQuestionGenerator implements QuestionGenerator {
     required AiSettings settings,
     required String text,
     required int count,
+    List<Question> existingQuestions = const [],
   }) async => const [];
 }
