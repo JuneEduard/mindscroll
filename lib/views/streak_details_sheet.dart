@@ -105,7 +105,7 @@ class StreakDetailsSheet extends StatelessWidget {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Flexible(
+                      Expanded(
                         child: Text(
                           'Longest streak',
                           style: inter(

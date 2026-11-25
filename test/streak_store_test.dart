@@ -70,6 +70,16 @@ void main() {
       expect(loaded.lastCompletedDate, isNull);
     });
 
+    test('pads single-digit months and days to YYYY-MM-DD', () async {
+      final store = await storeWith({});
+      await store.save(
+        Streak(current: 1, longest: 1, lastCompletedDate: DateTime(2026, 1, 5)),
+      );
+
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getString('streak_last_completed'), '2026-01-05');
+    });
+
     test('saving a null last date removes the stored date', () async {
       final store = await storeWith({'streak_last_completed': '2026-11-25'});
 
