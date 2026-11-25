@@ -392,6 +392,8 @@ class _DashboardState extends State<Dashboard> {
             Expanded(
               child: Text(
                 'MindScroll',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: inter(
                   fontSize: 22,
                   height: 1.2,
@@ -407,32 +409,42 @@ class _DashboardState extends State<Dashboard> {
                     ? '🔥 $count Day Streak'
                     : '🔥 Start your streak';
                 return Material(
-                  // Streak stays warm and distinct from the violet theme —
-                  // colors live in the MindScrollColors ThemeExtension.
-                  color: mindScrollColors(context).streakContainer,
-                  borderRadius: BorderRadius.circular(16),
+                  color: Colors.transparent,
                   child: InkWell(
                     key: const Key('streak-pill'),
                     borderRadius: BorderRadius.circular(16),
                     onTap: () =>
                         StreakDetailsSheet.show(context, widget.streak),
-                    child: Container(
-                      constraints: BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                        maxWidth: MediaQuery.sizeOf(context).width * 0.5,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      alignment: Alignment.center,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: inter(
-                          color: mindScrollColors(context).onStreakContainer,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          height: 1,
+                    // Transparent 48dp hit area around the compact pill:
+                    // sizing the coloured box itself to 48dp made it expand
+                    // to half the header and wrap the app title.
+                    child: SizedBox(
+                      height: 48,
+                      child: Center(
+                        widthFactor: 1,
+                        child: Ink(
+                          decoration: BoxDecoration(
+                            color: mindScrollColors(context).streakContainer,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: inter(
+                                color: mindScrollColors(context)
+                                    .onStreakContainer,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                height: 1,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),

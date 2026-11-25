@@ -239,6 +239,37 @@ void main() {
     expect(size.height, greaterThanOrEqualTo(48));
   });
 
+  testWidgets('the pill shrink-wraps and keeps the title on one line', (
+    tester,
+  ) async {
+    await loadInterFonts();
+    usePhoneViewport(tester);
+    final streak = await loadStreak(
+      Streak.empty,
+      () => DateTime(2026, 11, 25, 9),
+    );
+    await pumpStreakApp(tester, streak);
+
+    final pill = tester.getSize(find.byKey(const Key('streak-pill')));
+    final title = tester.getSize(find.text('MindScroll'));
+
+    expect(
+      pill.width,
+      lessThan(160),
+      reason: 'the pill must not expand to half the header width',
+    );
+    expect(
+      pill.height,
+      48,
+      reason: 'only the hit target is 48dp; it must not stretch to the row',
+    );
+    expect(
+      title.height,
+      lessThan(40),
+      reason: 'the title must stay on a single line',
+    );
+  });
+
   testWidgets('finishing a session updates the pill', (tester) async {
     usePhoneViewport(tester);
     final streak = await loadStreak(
