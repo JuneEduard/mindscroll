@@ -7,6 +7,84 @@
 > **Switching AI assistants?** Read [`AI-HANDOFF.md`](AI-HANDOFF.md) first —
 > it holds the current state, open items, and the cross-tool handoff log.
 
+## Sprint 4 — Daily streak tracker (25 Nov)
+
+- **Scope:** implemented the approved
+  `docs/superpowers/plans/2026-11-25-streak-tracker.md` with
+  **subagent-driven development**: five TDD tasks (calendar-day model, Shared
+  Preferences store, controller, completion wiring, dashboard pill and details
+  sheet), each by a fresh implementer and an independent reviewer, then this
+  final verification/documentation task. The only new dependency is
+  `shared_preferences: ^2.5.6` (resolved 2.5.6).
+- **Completion trigger:** the existing `ReelQuizFeed.onCompleted` callback fires
+  once when the session summary is reached. Both entry points — quiz start on
+  the dashboard and in folder detail — now also call
+  `widget.streak.recordSessionCompleted()`; `markReviewed` still persists
+  `last_reviewed` as before.
+- **Calendar-day rules:** `Streak` compares local dates at midnight
+  (`DateTime(y, m, d)`), so time-of-day and DST transitions cannot move a
+  boundary. The first completion starts a 1-day streak; a completion on the
+  next calendar day increments current and longest; a same-day repeat returns
+  the identical instance, so the controller neither notifies nor writes; a
+  missed day resets the current display to 0 (`currentOn`) while the stored
+  longest is preserved (`longestOn` returns the larger of stored and active). A
+  future `lastCompletedDate` (device clock rollback) stays active rather than
+  losing the streak, and a completion on or before that future date is a no-op,
+  so a corrected clock cannot double-count. The controller takes an injectable
+  `DateTime Function()? now` for deterministic tests; production uses
+  `DateTime.now`.
+- **Persistence:** `SharedPreferencesStreakStore` writes `streak_current`
+  (int), `streak_longest` (int) and `streak_last_completed` (a `YYYY-MM-DD`
+  string). Loading is tolerant: missing, wrong-type or negative integers read
+  as 0; a missing/wrong-type date reads as null; `DateTime.tryParse` plus a
+  format round-trip rejects values Dart would normalize instead (e.g.
+  `2026-02-30`); a null date removes the key on save. `InMemoryStreakStore`
+  backs tests and the startup fallback: `_buildStreakStore()` catches a
+  Shared Preferences plugin failure, logs it, and runs the session with an
+  in-memory streak so startup is never blocked.
+- **UI:** the dashboard pill (`Key('streak-pill')`) shows
+  `🔥 Start your streak` at 0 and `🔥 N Day Streak` otherwise, has a minimum
+  48×48 target, and opens `StreakDetailsSheet`: `Your streak`, the count or
+  `No active streak yet`, today status (`Studied today` / `Not studied yet
+  today` plus `Finish a quiz set to count today.`), `Longest streak` (singular
+  `1 day`), the calendar-day explainer and `Got it`. The pill and sheet both
+  listen to the `StreakController`.
+- **Red/green evidence (task reports):** model **9/9**, store **6/6**,
+  controller **6/6**, completion wiring focused suites **81** (wiring, widget
+  and import suites), dashboard pill/sheet focused **35/35**. Each task wrote
+  its tests first; the reports record the intended failures before the
+  implementation passed.
+- **Final gate (26 Nov):** `dart format lib test` — 47 files, 0 changes; the
+  `--set-exit-if-changed` check exited 0 with 0 changes; `flutter analyze` —
+  **No issues found!**; `flutter test` — **184/184 passing** (155 previous + 29
+  streak tests). The gate initially surfaced one
+  `prefer_initializing_formals` info in `streak_controller.dart`; a
+  behavior-preserving `required this._store` initializing formal (public
+  `store:` call sites unchanged) was committed separately before this docs
+  commit.
+- **Android evidence:** the standard
+  `flutter build apk --profile --target-platform android-arm64` succeeded with
+  no `-P` override and produced a **53.1 MB** APK (55,715,104 bytes);
+  `adb install -r` reported **Success** and the app data was preserved
+  (`firstInstallTime` unchanged at 2026-11-08). The device was screen-off and
+  secure-locked (`mAwake=false`, `mDreamingLockscreen=true`,
+  `isKeyguardShowing=true`), so the pill, details sheet, single daily
+  increment, relaunch persistence and `Studied today` checks could not be
+  observed and remain **unverified** on device. The installed app launched
+  (`am start -W` Status: ok) with no Flutter/AndroidRuntime errors in the log.
+  No live AI request was made.
+- **Data safety:** SQLite remains **schema v4**; no migration was added and no
+  saved rows were migrated or rewritten. Streak state is separate in Shared
+  Preferences. Nothing was pushed.
+- **Dependency/registrants:** `shared_preferences: ^2.5.6` resolved to 2.5.6
+  (`shared_preferences_android` 2.5.5, `shared_preferences_foundation` 2.6.2,
+  `shared_preferences_linux` 2.4.1, `shared_preferences_platform_interface`
+  2.4.2, `shared_preferences_web` 2.4.3, `shared_preferences_windows` 2.4.1).
+  The iOS `GeneratedPluginRegistrant.m` and macOS
+  `GeneratedPluginRegistrant.swift` updates were committed with the store; the
+  Linux/Windows generated registrants remained line-ending-only and were left
+  out of all commits.
+
 ## Math rendering and LaTeX generation (18 Nov)
 
 - **Scope:** implemented the approved
@@ -781,6 +859,24 @@ avoids redesigning unrelated screens.
 
 > This section is maintained as an ongoing record. It is updated every time
 > progress is logged, per the project's AI-usage documentation requirement.
+
+### Sprint 4 (18 Nov – 27 Nov)
+
+**Claude Code (AI coding assistant)**
+- Implemented the daily streak tracker from the approved plan with
+  **subagent-driven development**, not inline: a brainstorming/spec pass, then
+  five test-first implementation tasks (calendar-day model, tolerant Shared
+  Preferences store, controller with an injectable clock, session-completion
+  wiring from both dashboard and folder detail, and the dashboard pill plus
+  details sheet), each by a fresh implementer followed by an independent
+  reviewer, then this final verification/documentation task. Red/green focused
+  evidence: model **9/9**, store **6/6**, controller **6/6**, wiring **81**,
+  pill/sheet **35/35**. The final gate passed **184/184** tests (155 → 184),
+  with format 47 files/0 changes and clean analysis; the standard arm64 profile
+  build and in-place install evidence are recorded in the Sprint 4 section
+  above. No live AI request was made; on-device UI checks are recorded only to
+  the extent they were actually possible. SQLite stays schema v4, no saved rows
+  were rewritten, and nothing was pushed.
 
 ### Sprint 3 (11 Nov – 17 Nov)
 

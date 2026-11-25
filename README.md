@@ -58,12 +58,15 @@ mechanisms), stays free, and adds AI-assisted question generation.
 | Optional-folder rich-text notes: create/edit/delete, save in place | ✅ Implemented (Sprint 3) |
 | PDF text extraction | ✅ Implemented (Sprint 3; user-confirmed on Android) |
 | AI question generation (DeepSeek-compatible API) | ✅ Implemented (Sprint 3; user-confirmed live, randomized MCQ options) |
-| Daily streak tracking logic | 🔜 Sprint 4 |
+| Daily streak tracking logic | ✅ Implemented (Sprint 4) |
 
 ## Screens
 
-1. **Dashboard** — daily streak header, study folder grid, recent study sets
-   with source badges, bottom navigation (Home / Notes / Import PDF).
+1. **Dashboard** — live daily-streak pill (`🔥 Start your streak` or
+   `🔥 N Day Streak`) with a 48dp tap target that opens a details sheet showing
+   the current streak, today's status, the longest streak and how days are
+   counted; study folder grid, recent study sets with source badges, bottom
+   navigation (Home / Notes / Import PDF).
 2. **Vertical Reel Quiz Feed** — full-screen swipe feed; category tag, question
    counter, locked-tap answer validation, haptic feedback, sliding explanation
    card. Swiping up on the last question opens a **session summary** (score
@@ -102,8 +105,10 @@ mechanisms), stays free, and adds AI-assisted question generation.
     question types + optional-folder rich-text notes; chained v1→v4
     migrations), first-launch seed. Note Delta JSON and plain-text snapshots
     are stored together. PDF/AI set and question insertion is transactional.
-    AI settings use `flutter_secure_storage`; Shared Preferences remains planned
-    for streaks *(Sprint 4)*.
+    AI settings use `flutter_secure_storage`; the daily-streak counters and
+    last-completed date live in `SharedPreferences` (`shared_preferences`
+    2.5.6) behind `StreakStore`, with an in-memory fallback when the plugin is
+    unavailable. SQLite remains schema v4.
   - *External services* — OS file picker, on-device embedded PDF text extraction
     (`read_pdf_text`), and direct DeepSeek-compatible chat-completions API using
     Dart HTTP/JSON. No backend or OCR.
@@ -118,14 +123,17 @@ mechanisms), stays free, and adds AI-assisted question generation.
 lib/
 ├── main.dart                  # App entry, wires in the theme + library
 ├── theme/mindscroll_theme.dart # Midnight Violet M3 ColorScheme + theme
-├── models/                    # Library, notes, AI settings and question drafts
+├── models/                    # Library, notes, AI settings, drafts and streak
+│   └── streak.dart            # Calendar-day streak state and rules
 ├── controllers/
 │   ├── quiz_controller.dart   # Per-set quiz engine (selection lock, haptics)
-│   └── library_controller.dart # Shared library and transactional import
+│   ├── library_controller.dart # Shared library and transactional import
+│   └── streak_controller.dart # Streak load/save and completion recording
 ├── data/
 │   ├── library_repository.dart    # Repository interface + in-memory impl
 │   ├── sqlite_library_repository.dart # SQLite impl (sqflite), FK cascade
 │   ├── ai_settings_store.dart     # Secure and in-memory AI settings stores
+│   ├── streak_store.dart          # Shared Preferences + in-memory streak stores
 │   └── seed_content.dart          # First-launch sample content
 ├── services/
 │   ├── pdf_picker.dart        # Single-PDF OS picker
@@ -139,6 +147,7 @@ lib/
     ├── folder_detail.dart     # Folder contents + metrics
     ├── set_editor.dart        # Immediate editor + isolated AI draft mode
     ├── session_summary.dart   # End-of-set summary page (metrics, restart)
+    ├── streak_details_sheet.dart # Current/today/longest streak bottom sheet
     ├── notes_screen.dart      # Notes tab + note editor
     ├── create_sheet.dart      # Shared create/rename bottom sheet
     └── study_set_card.dart    # Shared study set tile (with source badge)
@@ -171,24 +180,32 @@ flutter analyze
 flutter test
 ```
 
-Final Sprint 3 follow-up gate (18 Nov): formatting changed **0 files**, analysis
-found **0 issues**, and **84/84 tests passed**. Coverage includes existing
+Final Sprint 4 gate (26 Nov): formatting changed **0 files**, analysis found
+**0 issues**, and **184/184 tests passed** (155 previous plus 29 new streak
+tests: model 9, store 6, controller 6, widgets 8). Coverage includes existing
 dashboard/folder/set/question/reel/notes flows, SQLite round-trips and v1→v4
 migrations, HTTPS-only AI settings validation and delayed/failing stores, PDF
 normalization/truncation, strict mixed-question generation, randomized MCQ
 options with preserved answer text, real timeout cancellation with
 non-overlapping retry, isolated draft editing, failure/cancellation boundaries,
-and one transactional PDF/AI import.
+one transactional PDF/AI import, calendar-day streak rules (same-day
+idempotence, gap reset with longest preservation, clock-rollback handling,
+injectable clock), tolerant Shared Preferences loading, completion recording
+from both quiz entry points, and the dashboard pill/details sheet including its
+48dp target.
 
 Built-in Kotlin is enabled permanently with `android.builtInKotlin=true` in
 `android/gradle.properties`; `android.newDsl=false` remains unchanged. The exact
 standard command `flutter build apk --profile --target-platform android-arm64`
-passes without a `-P` override and builds the **51.7 MB** arm64 profile APK. It
-was installed in place on the connected Android 15 device; dashboard, Import PDF
-and AI Settings rendered correctly and existing data/settings remained present.
-The user separately confirmed real PDF extraction and live configured-API
-question generation. No second live request was made for the answer-position
-fix; its regression test supplies the post-fix verification.
+passes without a `-P` override and builds the **53.1 MB** arm64 profile APK
+(55,715,104 bytes). `adb install -r` reported **Success** on the connected
+Android 15 device and `firstInstallTime` stayed 2026-11-08, so existing app data
+was preserved. The device was screen-off and secure-locked
+(`mAwake=false`, `mDreamingLockscreen=true`, `isKeyguardShowing=true`), so the
+streak pill and details sheet, the one-increment-per-day rule, relaunch
+persistence and math typesetting could not be inspected on screen. The user
+earlier confirmed real PDF extraction and live configured-API question
+generation; no live AI request was made for Sprint 4.
 
 The supplied Figma design is now reflected in AI Settings, PDF Import and draft
 review. Existing saved sets are not rewritten by the new MCQ option shuffling.
@@ -200,7 +217,7 @@ review. Existing saved sets are not rewritten by the new MCQ option shuffling.
 | 28 Oct – 03 Nov | 1.1, 1.2 | Flutter UI & reel feed working and usable | ✅ Done |
 | 04 Nov – 10 Nov | 2.1, 2.2 | Offline storage & SQLite operational | ✅ Done |
 | 11 Nov – 17 Nov | 3.1, 4.1 | PDF & AI ingestion integrated | ✅ Done; 84 tests + user-confirmed Android/live generation |
-| 18 Nov – 27 Nov | 4.2 | Streak tracker completed | 🔜 Not started |
+| 18 Nov – 27 Nov | 4.2 | Streak tracker completed | ✅ Done; 184 tests |
 
 ## Generative AI Usage Acknowledgement
 

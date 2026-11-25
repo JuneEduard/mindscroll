@@ -39,8 +39,9 @@ them automatically at handoff.
 - `finishing-a-development-branch` — verified local merge and branch/worktree cleanup.
 
 **Next skill for this work:** the multi-PDF/existing-set,
-generation-dedup/per-PDF-cap/PDF-removal and math-rendering/LaTeX plans have
-been executed. If the user requests review or integration, use
+generation-dedup/per-PDF-cap/PDF-removal, math-rendering/LaTeX and
+daily-streak plans have been executed. If the user requests review or
+integration, use
 `requesting-code-review` then `finishing-a-development-branch`; do not commit
 or push without an explicit ask.
 
@@ -58,7 +59,7 @@ chat cheap.
    the roadmap in `README.md`. Do not trust older status prose — the Snapshot
    below is authoritative.
 4. **Baseline before coding:** run `flutter analyze` (expect 0 issues) and
-   `flutter test` (currently 155/155 passing), so any later failure is clearly
+   `flutter test` (currently 184/184 passing), so any later failure is clearly
    attributable to the sprint's changes.
 5. **Agree on a short task list**, then update the Snapshot's *Sprint status*
    and *Current focus* sections before the first code change.
@@ -73,111 +74,75 @@ the other assistant has edited it.
 
 ## Snapshot
 
-- **Last updated:** 2026-11-18 04:03 HKT (UTC+8) by Claude Code
-- **Branch / HEAD:** `master` at `8498f13`, 33 commits ahead of origin; not
-  pushed. The math-rendering/LaTeX implementation and its docs are uncommitted,
-  alongside the generation-dedup/per-PDF-cap/PDF-removal implementation, the
-  multi-PDF/existing-set work and the MCQ/Figma work.
-- **Working tree:** the math feature adds `lib/services/math_text_parser.dart`,
-  `lib/views/math_text.dart`, `test/math_text_parser_test.dart`,
-  `test/math_text_widget_test.dart` and `test/math_rendering_test.dart`, and
-  modifies `pubspec.yaml`/`pubspec.lock`, `lib/services/question_generator.dart`,
-  `lib/views/reel_quiz_feed.dart`, `lib/views/session_summary.dart`,
-  `lib/views/set_editor.dart`, `test/question_generator_test.dart`, both status
-  docs and the math plan/spec files. Earlier uncommitted feature code remains
-  in `lib/views/pdf_import_screen.dart`, `lib/services/pdf_picker.dart`,
-  `lib/services/pdf_text_service.dart`, `lib/data/library_repository.dart`,
-  `lib/data/sqlite_library_repository.dart`,
-  `lib/controllers/library_controller.dart`, `lib/views/dashboard.dart`,
-  `lib/views/folder_detail.dart`, `lib/views/ai_settings_screen.dart` and
-  tests. Six generated plugin-registrant files were already modified before
-  this work; leave them outside the change unless their ownership is
-  confirmed.
-- **Dependency:** `flutter_math_fork: ^0.7.4` (direct, pure Dart) with
-  transitive `tuple 2.0.2`, `nested 1.0.0` and `provider 6.1.5+1`. `provider`
-  is internal to `flutter_math_fork`'s math mode; app state stays native
-  `ChangeNotifier`. No other dependency was added.
-- **Verification (2026-11-18 03:45):** Dart format — 39 files, 0 changes;
-  `--set-exit-if-changed` clean; `git diff --check` only LF→CRLF notices;
-  `flutter analyze` — no issues; `flutter test` — **155/155 passing**. Focused:
-  parser/normalizer **22/22**, `MathText` widget **6/6**, read-view rendering
-  **4/4**, generator **17/17**. Standard arm64 profile build passed without
-  overrides (**52.5 MB**, 55,081,987 bytes); `adb install -r` reported
+- **Last updated:** 2026-11-26 00:28 HKT (UTC+8) by Claude Code
+- **Branch / HEAD:** `master` at the Sprint 4 docs commit (on top of `98b5a1d`
+  and the streak-controller lint fix); not pushed.
+- **Working tree:** clean after this docs commit except the four
+  line-ending-only generated registrant modifications under `linux/flutter/`
+  and `windows/flutter/` that predate this work and remain outside every
+  commit. Sprint 4 added `lib/models/streak.dart`,
+  `lib/data/streak_store.dart`, `lib/controllers/streak_controller.dart`,
+  `lib/views/streak_details_sheet.dart` and the four streak test files, and
+  modified `lib/main.dart`, `lib/views/dashboard.dart`,
+  `lib/views/folder_detail.dart`, `pubspec.yaml`/`pubspec.lock`, the iOS/macOS
+  generated registrants, `test/test_doubles.dart`, `test/widget_test.dart` and
+  `test/pdf_import_widget_test.dart`.
+- **Dependency:** direct `shared_preferences: ^2.5.6` (resolved 2.5.6; Android
+  2.5.5, foundation 2.6.2, linux 2.4.1, platform interface 2.4.2, web 2.4.3,
+  windows 2.4.1). Earlier `flutter_math_fork: ^0.7.4` (transitive `tuple 2.0.2`,
+  `nested 1.0.0`, `provider 6.1.5+1`) remains. No other dependency was added.
+- **Verification (2026-11-26 00:28):** Dart format — 47 files, 0 changes;
+  `--set-exit-if-changed` exit 0; `flutter analyze` — no issues;
+  `flutter test` — **184/184 passing** (155 → 184; streak model 9, store 6,
+  controller 6, widgets 8). Standard arm64 profile build passed without
+  overrides (**53.1 MB**, 55,715,104 bytes); `adb install -r` reported
   **Success**. No live AI request was made.
-- **Android/live evidence:** the installed app process launched with no
-  Flutter/Android runtime errors in the startup log. The device was
-  secure-locked (`mDreamingLockscreen=true`, keyguard showing), so no
-  on-device screen was inspected and math typesetting remains visually
-  **unverified** on the device. No live AI request was made.
+- **Android/live evidence:** The device
+  (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`, 2201122G) was screen-off and
+  secure-locked (`mAwake=false`, `mDreamingLockscreen=true`,
+  `isKeyguardShowing=true`), so no on-device screen could be inspected and the
+  pill, details sheet, single daily increment, relaunch persistence and
+  `Studied today` status remain **unverified** on device. The installed app
+  launched (`am start -W` Status: ok) with no Flutter/AndroidRuntime errors in
+  the log.
 - **Data safety:** SQLite remains **schema v4**; no rows were migrated,
-  rewritten or regenerated, and no commit or push occurred.
-- **Sprint status:** Sprint 1–3 complete, including the math-rendering
-  follow-up. Sprint 4 (streaks, 18–27 Nov) **not started**.
+  rewritten or regenerated, and no push occurred.
+- **Sprint status:** Sprints 1–4 complete, including the math-rendering and
+  PDF/AI follow-ups and the daily streak tracker.
 
 ## Current focus / open items
 
-- Math rendering and LaTeX generation are implemented from the approved
-  2026-11-18 spec: `MathText` renders `$...$`/`$$...$$` with
-  `flutter_math_fork 0.7.4` in the quiz reel (prompt, options, explanation),
-  session summary and set editor; plain-only input still returns a normal
-  `Text`; malformed LaTeX falls back to raw; the display-time normalizer leaves
-  prose and saved data untouched. The AI system prompt now requires LaTeX for
-  the prompt, every option and the explanation, so new generations store
-  LaTeX. Existing pre-LaTeX rows were **not** rewritten; normalization happens
-  only at display time. On-device visual typesetting is unverified because the
-  device was secure-locked. No commit or push occurred.
-- Generation deduplication, the per-PDF cap and PDF removal are implemented from
-  the approved 2026-11-18 spec: optional `existingQuestions` context (100 most
-  recent, 200 characters, no answers), exact normalized filtering against the
-  full set and within the batch, a zero-draft controlled error and a review
-  banner, a 5–`20 × N` count ceiling with clamp notice, and per-file removal
-  with cached local recomputation, re-extraction fallback, title rules and
-  last-file reset. Duplicate filtering never mutates the existing set; only the
-  reviewed unique drafts are appended. SQLite remains **schema v4**; new-set
-  mode still calls `importStudySet`; existing-set mode calls only
-  `addQuestions` and never creates or retitles a set. No commit or push
-  occurred.
-- The final-review accessibility finding is fixed: each PDF remove control now
-  exposes a 48×48 transparent tap target around the 14px close icon, with a
-  red/green size regression test. Filename rows are taller as a result;
-  production layout is otherwise unchanged.
-- Multi-PDF/existing-set generation remains implemented as before: 1–10
-  multi-select with cancellation/over-limit preservation, sequential
-  all-or-nothing extraction, one shared 60,000-character limit, one shared
-  question request, the editor add-choice sheet, explicit new-set vs
-  existing-set modes, atomic ordered append, and retry without regeneration.
-- MCQ generation shuffles every option list with `Random()` and recalculates
-  `correctIndex` from the correct answer text. The earlier A/B/C/D rotation was
-  replaced after user feedback because it was predictable. Tests inject seeded
-  randomness. This affects new drafts only; existing saved sets were not rewritten.
-- PDF/AI retains HTTPS validation, secure settings, 60k-character extraction,
-  strict mixed-question parsing, in-memory review and one transactional save.
-  SQLite remains **schema v4**.
-- Native multi-file selection/extraction, on-device per-file removal, and a
-  live generation through either mode were not exercised; they are covered by
-  fake/host tests only. The connected device was secure-locked during this
-  verification, so no on-device screens could be inspected. Draft
-  add/edit/delete/save, append rollback and retry flows are host-tested.
+- Sprint 4 daily streak tracking is implemented and host-verified: calendar-day
+  rules, same-day idempotence, gap reset with the longest preserved,
+  clock-rollback handling, an injectable clock, tolerant Shared Preferences
+  persistence with an in-memory startup fallback, completion recording from
+  both quiz entry points, and the dashboard pill plus details sheet. Nothing
+  remains uncommitted from the sprint except the pre-existing line-ending-only
+  Linux/Windows registrant diffs.
+- Optional checks not yet observed: the pill/details sheet, single daily
+  increment, relaunch persistence and `Studied today` status on the physical
+  device; on-device math typesetting; native multi-file PDF
+  picking/extraction, per-file removal and a live generation through either
+  PDF/AI mode. These are covered by host/fake tests only; do not spend an API
+  request solely for verification.
+- The device was secure-locked during this verification, so no on-device
+  screen could be inspected.
 - `StudySet.lastReviewed` is still a display string; a future timestamp
-  migration must use schema v5. Attempt history remains deferred to Sprint 4.
+  migration must use schema v5.
 
 ## Next steps
 
-1. Decide whether to commit the math-rendering implementation, the
-   multi-PDF/existing-set work and the generation-dedup/per-PDF-cap/PDF-removal
-   code and docs; keep the six pre-existing generated plugin-registrant diffs
-   out of a scoped commit. No commit or push was authorized in this task.
-2. Optionally inspect math typesetting on an unlocked device and exercise the
-   native multi-file picker/extraction, per-file removal and one generation
-   through either mode when the user next needs it; do not spend an API request
-   solely for verification.
-3. Start Sprint 4 only when explicitly scheduled.
+1. Optionally verify the streak pill, details sheet, one-increment-per-day rule
+   and relaunch persistence on an unlocked device when one is next available.
+2. Optionally verify math typesetting and the native PDF/AI flows on device; do
+   not spend a live API request solely for verification.
+3. Start the next sprint only when explicitly scheduled.
 
 ## Environment notes
 
 - Flutter SDK: `C:\Projects\flutter_sdk\flutter` (Windows, Git Bash shell)
 - Target device: Android 15, wireless adb
-  (`adb-9eb0028f-52LqU1 (3)._adb-tls-connect._tcp`).
+  (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`).
 - Standard checks: `flutter analyze`, `flutter test`; use `flutter run --profile`
   for performance work (debug/JIT is not representative).
 - Built-in Kotlin is permanently enabled in `android/gradle.properties`; use the
@@ -185,6 +150,28 @@ the other assistant has edited it.
   with no `-P` override. A successful APK build is not device verification.
 
 ## Handoff log (newest first)
+
+### 2026-11-26 00:28 HKT — Claude Code (Sprint 4 daily streak tracker complete)
+
+- Executed the approved 2026-11-25 streak plan with **subagent-driven
+  development**: five TDD tasks (model, Shared Preferences store, controller,
+  completion wiring, dashboard pill/sheet), each by a fresh implementer and an
+  independent reviewer, then this final verification/documentation task.
+- Final gate: format 47 files/0 changes; `--set-exit-if-changed` exit 0;
+  `flutter analyze` no issues; `flutter test` **184/184** (155 → 184). Standard
+  arm64 profile build **53.1 MB** (55,715,104 bytes); `adb install -r`
+  **Success**.
+- The device (`adb-9eb0028f-52LqU1._adb-tls-connect._tcp`, 2201122G) was
+  screen-off and secure-locked (`mAwake=false`, `mDreamingLockscreen=true`,
+  `isKeyguardShowing=true`), so no on-device screen could be inspected and the
+  pill, details sheet, single daily increment, relaunch persistence and
+  `Studied today` status remain **unverified** on device. The installed app
+  launched (`am start -W` Status: ok) with no Flutter/AndroidRuntime errors in
+  the log.
+- Data safety: SQLite stays **schema v4**, no rows migrated or rewritten;
+  streak state is in Shared Preferences. No live AI request was made and
+  nothing was pushed. The four line-ending-only Linux/Windows registrant diffs
+  remain outside the commits.
 
 ### 2026-11-18 03:45 HKT — Claude Code (math rendering and LaTeX generation)
 
