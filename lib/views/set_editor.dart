@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../controllers/library_controller.dart';
 import '../data/ai_settings_store.dart';
+import '../models/note.dart';
 import '../models/questions.dart';
+import '../services/internet_connection.dart';
 import '../services/pdf_picker.dart';
 import '../services/pdf_text_service.dart';
 import '../services/question_generator.dart';
 import '../theme/mindscroll_theme.dart';
 import 'math_text.dart';
+import 'note_quiz_screen.dart';
 import 'pdf_import_screen.dart';
 
-enum _AddQuestionChoice { manual, pdf }
+enum _AddQuestionChoice { manual, pdf, note }
 
 /// Question editor for manual sets and isolated AI draft review. Manual edits
 /// write through to [LibraryController]; draft edits remain local until Save.
@@ -23,6 +26,7 @@ class SetEditorScreen extends StatefulWidget {
     required PdfPicker pdfPicker,
     required PdfTextService pdfTextService,
     required QuestionGenerator questionGenerator,
+    required InternetConnectionChecker internetConnection,
   }) : this._(
          key: key,
          setId: setId,
@@ -31,6 +35,7 @@ class SetEditorScreen extends StatefulWidget {
          pdfPicker: pdfPicker,
          pdfTextService: pdfTextService,
          questionGenerator: questionGenerator,
+         internetConnection: internetConnection,
        );
 
   const SetEditorScreen.draft({
@@ -56,6 +61,7 @@ class SetEditorScreen extends StatefulWidget {
     this.pdfPicker,
     this.pdfTextService,
     this.questionGenerator,
+    this.internetConnection,
     this.saveLabel = 'Save set',
     this.duplicatesRemoved = 0,
   });
@@ -67,6 +73,7 @@ class SetEditorScreen extends StatefulWidget {
   final PdfPicker? pdfPicker;
   final PdfTextService? pdfTextService;
   final QuestionGenerator? questionGenerator;
+  final InternetConnectionChecker? internetConnection;
   final String saveLabel;
   final int duplicatesRemoved;
 
@@ -131,6 +138,47 @@ class _SetEditorScreenState extends State<SetEditorScreen> {
     }
   }
 
+  Future<Note?> _pickNote(BuildContext context) async {
+    if (widget.library.notes.isEmpty) {
+      _showMessage(context, 'No notes yet — create one first');
+      return null;
+    }
+    return showModalBottomSheet<Note>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            children: [
+              Text(
+                'Choose a note',
+                style: inter(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              for (final note in widget.library.notes)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.sticky_note_2_outlined),
+                  title: Text(note.title),
+                  subtitle: Text(
+                    note.body,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => Navigator.pop(context, note),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openAddChoice() async {
     final set = widget.library.setById(widget.setId!);
     if (set == null) return;
@@ -152,6 +200,14 @@ class _SetEditorScreenState extends State<SetEditorScreen> {
               subtitle: const Text('Review AI questions before adding them'),
               onTap: () => Navigator.pop(context, _AddQuestionChoice.pdf),
             ),
+            ListTile(
+              leading: const Icon(Icons.sticky_note_2_outlined),
+              title: const Text('Generate from note'),
+              subtitle: const Text(
+                'Turn one of your notes into reviewed questions',
+              ),
+              onTap: () => Navigator.pop(context, _AddQuestionChoice.note),
+            ),
           ],
         ),
       ),
@@ -159,6 +215,27 @@ class _SetEditorScreenState extends State<SetEditorScreen> {
     if (!mounted || choice == null) return;
     if (choice == _AddQuestionChoice.manual) {
       await _openQuestionForm(context);
+      return;
+    }
+    if (choice == _AddQuestionChoice.note) {
+      final note = await _pickNote(context);
+      if (note == null || !mounted) return;
+      final result = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => NoteQuizScreen(
+            title: note.title,
+            body: note.body,
+            folderId: set.folderId,
+            targetSet: set,
+            library: widget.library,
+            settingsStore: widget.settingsStore!,
+            generator: widget.questionGenerator!,
+            internetConnection: widget.internetConnection!,
+          ),
+        ),
+      );
+      if (result != null && mounted) _showMessage(context, result);
       return;
     }
 
@@ -171,6 +248,7 @@ class _SetEditorScreenState extends State<SetEditorScreen> {
           picker: widget.pdfPicker!,
           textService: widget.pdfTextService!,
           generator: widget.questionGenerator!,
+          internetConnection: widget.internetConnection!,
           setId: set.id,
           setTitle: set.title,
         ),

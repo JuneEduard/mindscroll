@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../models/mastery.dart';
 import '../models/note.dart';
 import '../models/questions.dart';
 import 'library_repository.dart';
@@ -9,12 +10,15 @@ import 'seed_content.dart';
 
 /// SQLite-backed [LibraryRepository] (offline-first local storage).
 ///
-/// Schema v4: folders → study_sets → questions, with ON DELETE CASCADE so
+/// Schema v5: folders → study_sets → questions, with ON DELETE CASCADE so
 /// deleting a folder removes its sets and their questions, plus rich-text
 /// `notes` with optional folder assignment through nullable `folder_id`
 /// (ON DELETE SET NULL) and Delta JSON in `content_json`. Question options are
 /// stored as a JSON array string; `type` distinguishes MCQ from True/False
 /// (added in v2, existing rows migrate to 'mcq'; notes table added in v3).
+///
+/// v5 adds `question_stats` for persisted mastery: attempts, correct answers
+/// and the last attempt time, keyed by question and cascading with it.
 ///
 /// [databaseName] defaults to the app database; pass `':memory:'` or a full
 /// path in tests (with `sqflite_common_ffi` as the database factory).
@@ -41,7 +45,7 @@ class SqliteLibraryRepository implements LibraryRepository {
 
     return _db = await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -69,6 +73,9 @@ class SqliteLibraryRepository implements LibraryRepository {
               'ALTER TABLE notes ADD COLUMN content_json TEXT NULL',
             );
           }
+        }
+        if (oldVersion < 5) {
+          await db.execute(_questionStatsTableSql);
         }
       },
       onCreate: (db, version) async {
@@ -102,10 +109,20 @@ class SqliteLibraryRepository implements LibraryRepository {
           )
         ''');
         await db.execute(_notesTableSql);
+        await db.execute(_questionStatsTableSql);
         await _seed(db);
       },
     );
   }
+
+  static const _questionStatsTableSql = '''
+    CREATE TABLE question_stats (
+      question_id TEXT PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE,
+      attempts INTEGER NOT NULL,
+      correct INTEGER NOT NULL,
+      last_answered_at INTEGER NOT NULL
+    )
+  ''';
 
   static const _notesTableSql = '''
     CREATE TABLE notes (
@@ -395,6 +412,61 @@ class SqliteLibraryRepository implements LibraryRepository {
   Future<void> deleteNote(String noteId) async {
     final db = await _database();
     await db.delete('notes', where: 'id = ?', whereArgs: [noteId]);
+  }
+
+  @override
+  Future<Map<String, QuestionStats>> loadQuestionStats() async {
+    final db = await _database();
+    final rows = await db.query('question_stats');
+    return {
+      for (final row in rows)
+        row['question_id'] as String: QuestionStats(
+          attempts: row['attempts'] as int,
+          correct: row['correct'] as int,
+          lastAnsweredAt: DateTime.fromMillisecondsSinceEpoch(
+            row['last_answered_at'] as int,
+          ),
+        ),
+    };
+  }
+
+  @override
+  Future<void> recordQuestionAttempt(
+    String questionId, {
+    required bool correct,
+    required DateTime at,
+  }) async {
+    final db = await _database();
+    await db.transaction((txn) async {
+      final existing = await txn.query(
+        'question_stats',
+        where: 'question_id = ?',
+        whereArgs: [questionId],
+        limit: 1,
+      );
+      final attempts = existing.isEmpty ? 0 : existing.first['attempts'] as int;
+      final previousCorrect = existing.isEmpty
+          ? 0
+          : existing.first['correct'] as int;
+      final values = {
+        'attempts': attempts + 1,
+        'correct': previousCorrect + (correct ? 1 : 0),
+        'last_answered_at': at.millisecondsSinceEpoch,
+      };
+      if (existing.isEmpty) {
+        await txn.insert('question_stats', {
+          'question_id': questionId,
+          ...values,
+        });
+      } else {
+        await txn.update(
+          'question_stats',
+          values,
+          where: 'question_id = ?',
+          whereArgs: [questionId],
+        );
+      }
+    });
   }
 
   Map<String, Object?> _noteRow(Note note) => {

@@ -7,6 +7,8 @@ import '../controllers/library_controller.dart';
 import '../controllers/streak_controller.dart';
 import '../data/ai_settings_store.dart';
 import '../models/questions.dart';
+import '../services/feedback_sounds.dart';
+import '../services/internet_connection.dart';
 import '../services/pdf_picker.dart';
 import '../services/pdf_text_service.dart';
 import '../services/question_generator.dart';
@@ -34,6 +36,8 @@ class Dashboard extends StatefulWidget {
     required this.pdfPicker,
     required this.pdfTextService,
     required this.questionGenerator,
+    required this.internetConnection,
+    required this.feedbackSounds,
   });
 
   final LibraryController library;
@@ -42,6 +46,8 @@ class Dashboard extends StatefulWidget {
   final PdfPicker pdfPicker;
   final PdfTextService pdfTextService;
   final QuestionGenerator questionGenerator;
+  final InternetConnectionChecker internetConnection;
+  final FeedbackSounds feedbackSounds;
 
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -114,6 +120,7 @@ class _DashboardState extends State<Dashboard> {
               pdfPicker: widget.pdfPicker,
               pdfTextService: widget.pdfTextService,
               questionGenerator: widget.questionGenerator,
+              internetConnection: widget.internetConnection,
             ),
           ),
         );
@@ -217,6 +224,9 @@ class _DashboardState extends State<Dashboard> {
       MaterialPageRoute(
         builder: (_) => ReelQuizFeed(
           studySet: studySet,
+          feedbackSounds: widget.feedbackSounds,
+          onAnswered: (question, correct) =>
+              unawaited(_library.recordQuestionAttempt(question.id, correct)),
           onCompleted: () {
             unawaited(_library.markReviewed(studySet.id));
             unawaited(widget.streak.recordSessionCompleted());
@@ -239,6 +249,8 @@ class _DashboardState extends State<Dashboard> {
           pdfPicker: widget.pdfPicker,
           pdfTextService: widget.pdfTextService,
           questionGenerator: widget.questionGenerator,
+          internetConnection: widget.internetConnection,
+          feedbackSounds: widget.feedbackSounds,
         ),
       ),
     );
@@ -254,6 +266,7 @@ class _DashboardState extends State<Dashboard> {
           picker: widget.pdfPicker,
           textService: widget.pdfTextService,
           generator: widget.questionGenerator,
+          internetConnection: widget.internetConnection,
         ),
       ),
     );
@@ -275,7 +288,12 @@ class _DashboardState extends State<Dashboard> {
           // animation frame — that was the lag when creating folders/sets.
           resizeToAvoidBottomInset: false,
           body: _selectedNavigationIndex == 1
-              ? NotesScreen(library: _library)
+              ? NotesScreen(
+                  library: _library,
+                  settingsStore: widget.settingsStore,
+                  questionGenerator: widget.questionGenerator,
+                  internetConnection: widget.internetConnection,
+                )
               : SafeArea(
                   bottom: false,
                   child: CustomScrollView(
@@ -351,6 +369,9 @@ class _DashboardState extends State<Dashboard> {
                                 ) ...[
                                   StudySetCard(
                                     studySet: studySets[index],
+                                    mastery: _library.masteryForSet(
+                                      studySets[index],
+                                    ),
                                     onStart: () => _startQuiz(studySets[index]),
                                     onAction: (action) =>
                                         _onSetAction(studySets[index], action),

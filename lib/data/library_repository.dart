@@ -1,3 +1,4 @@
+import '../models/mastery.dart';
 import '../models/note.dart';
 import '../models/questions.dart';
 import 'seed_content.dart';
@@ -38,6 +39,16 @@ abstract class LibraryRepository {
   Future<void> insertNote(Note note);
   Future<void> updateNote(Note note);
   Future<void> deleteNote(String noteId);
+
+  /// questionId → persisted practice stats.
+  Future<Map<String, QuestionStats>> loadQuestionStats();
+
+  /// Increments attempts/correct and records the answer time atomically.
+  Future<void> recordQuestionAttempt(
+    String questionId, {
+    required bool correct,
+    required DateTime at,
+  });
 }
 
 /// Hermetic in-memory repository for tests, seeded with the same content
@@ -50,6 +61,7 @@ class InMemoryLibraryRepository implements LibraryRepository {
   final List<StudyFolder> folders;
   final List<StudySet> studySets;
   final List<Note> notes = [];
+  final Map<String, QuestionStats> questionStats = {};
 
   @override
   Future<List<StudyFolder>> loadFolders() async => List.of(folders);
@@ -70,6 +82,12 @@ class InMemoryLibraryRepository implements LibraryRepository {
 
   @override
   Future<void> deleteFolder(String folderId) async {
+    final removed = studySets.where((s) => s.folderId == folderId);
+    for (final set in removed) {
+      for (final question in set.questions) {
+        questionStats.remove(question.id);
+      }
+    }
     folders.removeWhere((f) => f.id == folderId);
     studySets.removeWhere((s) => s.folderId == folderId); // cascade
     for (var i = 0; i < notes.length; i++) {
@@ -92,6 +110,12 @@ class InMemoryLibraryRepository implements LibraryRepository {
 
   @override
   Future<void> deleteStudySet(String studySetId) async {
+    final set = studySets.where((s) => s.id == studySetId).firstOrNull;
+    if (set != null) {
+      for (final question in set.questions) {
+        questionStats.remove(question.id);
+      }
+    }
     studySets.removeWhere((s) => s.id == studySetId);
   }
 
@@ -134,6 +158,7 @@ class InMemoryLibraryRepository implements LibraryRepository {
 
   @override
   Future<void> deleteQuestion(String questionId) async {
+    questionStats.remove(questionId);
     for (var i = 0; i < studySets.length; i++) {
       final questions = studySets[i].questions;
       if (questions.any((q) => q.id == questionId)) {
@@ -177,5 +202,22 @@ class InMemoryLibraryRepository implements LibraryRepository {
   @override
   Future<void> deleteNote(String noteId) async {
     notes.removeWhere((n) => n.id == noteId);
+  }
+
+  @override
+  Future<Map<String, QuestionStats>> loadQuestionStats() async =>
+      Map.of(questionStats);
+
+  @override
+  Future<void> recordQuestionAttempt(
+    String questionId, {
+    required bool correct,
+    required DateTime at,
+  }) async {
+    questionStats[questionId] =
+        (questionStats[questionId] ?? QuestionStats.empty).record(
+          correct: correct,
+          at: at,
+        );
   }
 }

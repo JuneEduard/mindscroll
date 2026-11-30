@@ -4,6 +4,8 @@ import 'package:mindscroll/data/streak_store.dart';
 import 'package:mindscroll/models/ai_settings.dart';
 import 'package:mindscroll/models/question_draft.dart';
 import 'package:mindscroll/models/questions.dart';
+import 'package:mindscroll/services/feedback_sounds.dart';
+import 'package:mindscroll/services/internet_connection.dart';
 import 'package:mindscroll/services/pdf_picker.dart';
 import 'package:mindscroll/services/pdf_text_service.dart';
 import 'package:mindscroll/services/question_generator.dart';
@@ -33,6 +35,40 @@ class FakeQuestionGenerator implements QuestionGenerator {
     required int count,
     List<Question> existingQuestions = const [],
   }) async => const [];
+}
+
+class FakeInternetConnectionChecker implements InternetConnectionChecker {
+  FakeInternetConnectionChecker({this.online = true});
+
+  bool online;
+  int checks = 0;
+
+  @override
+  Future<bool> isOnline() async {
+    checks++;
+    return online;
+  }
+}
+
+class FakeFeedbackSounds implements FeedbackSounds {
+  int prepareCalls = 0;
+  int correctCalls = 0;
+  int wrongCalls = 0;
+
+  @override
+  Future<void> prepare() async {
+    prepareCalls++;
+  }
+
+  @override
+  Future<void> playCorrect() async {
+    correctCalls++;
+  }
+
+  @override
+  Future<void> playWrong() async {
+    wrongCalls++;
+  }
 }
 
 /// Unloaded empty streak controller for widget tests that do not exercise

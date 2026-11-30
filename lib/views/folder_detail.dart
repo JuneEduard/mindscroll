@@ -6,6 +6,8 @@ import '../controllers/library_controller.dart';
 import '../controllers/streak_controller.dart';
 import '../data/ai_settings_store.dart';
 import '../models/questions.dart';
+import '../services/feedback_sounds.dart';
+import '../services/internet_connection.dart';
 import '../services/pdf_picker.dart';
 import '../services/pdf_text_service.dart';
 import '../services/question_generator.dart';
@@ -30,6 +32,8 @@ class FolderDetailScreen extends StatefulWidget {
     required this.pdfPicker,
     required this.pdfTextService,
     required this.questionGenerator,
+    required this.internetConnection,
+    required this.feedbackSounds,
   });
 
   final String folderId;
@@ -39,6 +43,8 @@ class FolderDetailScreen extends StatefulWidget {
   final PdfPicker pdfPicker;
   final PdfTextService pdfTextService;
   final QuestionGenerator questionGenerator;
+  final InternetConnectionChecker internetConnection;
+  final FeedbackSounds feedbackSounds;
 
   @override
   State<FolderDetailScreen> createState() => _FolderDetailScreenState();
@@ -165,6 +171,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
               pdfPicker: widget.pdfPicker,
               pdfTextService: widget.pdfTextService,
               questionGenerator: widget.questionGenerator,
+              internetConnection: widget.internetConnection,
             ),
           ),
         );
@@ -205,6 +212,9 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
       MaterialPageRoute(
         builder: (_) => ReelQuizFeed(
           studySet: studySet,
+          feedbackSounds: widget.feedbackSounds,
+          onAnswered: (question, correct) =>
+              unawaited(_library.recordQuestionAttempt(question.id, correct)),
           onCompleted: () {
             unawaited(_library.markReviewed(studySet.id));
             unawaited(widget.streak.recordSessionCompleted());
@@ -349,6 +359,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                       for (var index = 0; index < sets.length; index++) ...[
                         StudySetCard(
                           studySet: sets[index],
+                          mastery: _library.masteryForSet(sets[index]),
                           onStart: () => _startQuiz(sets[index]),
                           onAction: (action) =>
                               _onSetAction(sets[index], action),

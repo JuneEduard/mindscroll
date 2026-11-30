@@ -45,11 +45,14 @@ class Question {
 }
 
 /// How a study set was created — drives the badge pill on the dashboard.
-enum StudySetSource { manual, pdfAi }
+enum StudySetSource { manual, pdfAi, noteAi }
 
 extension StudySetSourceLabel on StudySetSource {
-  String get label =>
-      this == StudySetSource.pdfAi ? 'PDF (AI-Generated)' : 'Form-Created';
+  String get label => switch (this) {
+    StudySetSource.pdfAi => 'PDF (AI-Generated)',
+    StudySetSource.noteAi => 'Notes (AI-Generated)',
+    StudySetSource.manual => 'Form-Created',
+  };
 }
 
 class StudySet {

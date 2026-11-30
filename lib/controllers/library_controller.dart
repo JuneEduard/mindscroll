@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/library_repository.dart';
+import '../models/mastery.dart';
 import '../models/note.dart';
 import '../models/questions.dart';
 
@@ -19,12 +20,45 @@ class LibraryController extends ChangeNotifier {
   List<StudyFolder> _folders = const [];
   List<StudySet> _studySets = const [];
   List<Note> _notes = const [];
+  Map<String, QuestionStats> _questionStats = const {};
   bool _loaded = false;
 
   bool get loaded => _loaded;
   List<StudyFolder> get folders => List.unmodifiable(_folders);
   List<StudySet> get studySets => List.unmodifiable(_studySets);
   List<Note> get notes => List.unmodifiable(_notes);
+
+  QuestionStats statsForQuestion(String questionId) =>
+      _questionStats[questionId] ?? QuestionStats.empty;
+
+  /// Set mastery is the mean per-question score across every question.
+  /// Unattempted questions contribute zero; null means nothing was attempted.
+  double? masteryForSet(StudySet set) {
+    if (set.questions.isEmpty) return null;
+    var attempted = false;
+    var total = 0.0;
+    for (final question in set.questions) {
+      final stats = statsForQuestion(question.id);
+      if (stats.hasAttempts) attempted = true;
+      total += stats.score;
+    }
+    return attempted ? total / set.questions.length : null;
+  }
+
+  double? masteryForFolder(String folderId) {
+    final questions = [
+      for (final set in setsInFolder(folderId)) ...set.questions,
+    ];
+    if (questions.isEmpty) return null;
+    var attempted = false;
+    var total = 0.0;
+    for (final question in questions) {
+      final stats = statsForQuestion(question.id);
+      if (stats.hasAttempts) attempted = true;
+      total += stats.score;
+    }
+    return attempted ? total / questions.length : null;
+  }
 
   List<StudySet> setsInFolder(String folderId) =>
       _studySets.where((s) => s.folderId == folderId).toList();
@@ -47,6 +81,7 @@ class LibraryController extends ChangeNotifier {
     _folders = await repository.loadFolders();
     _studySets = await repository.loadStudySets();
     _notes = await repository.loadNotes();
+    _questionStats = await repository.loadQuestionStats();
     _loaded = true;
     notifyListeners();
   }
@@ -72,9 +107,18 @@ class LibraryController extends ChangeNotifier {
   /// Cascade delete: the folder's sets and their questions go with it;
   /// notes keep their body and Delta JSON content with folder linking cleared.
   Future<void> deleteFolder(String folderId) async {
+    final removedIds = {
+      for (final set in _studySets)
+        if (set.folderId == folderId)
+          for (final question in set.questions) question.id,
+    };
     await repository.deleteFolder(folderId);
     _folders = _folders.where((f) => f.id != folderId).toList();
     _studySets = _studySets.where((s) => s.folderId != folderId).toList();
+    _questionStats = {
+      for (final entry in _questionStats.entries)
+        if (!removedIds.contains(entry.key)) entry.key: entry.value,
+    };
     _notes = [
       for (final note in _notes)
         if (note.folderId == folderId) note.copyWith(folderId: null) else note,
@@ -105,7 +149,7 @@ class LibraryController extends ChangeNotifier {
       id: _newId('set'),
       title: draft.title,
       folderId: draft.folderId,
-      source: StudySetSource.pdfAi,
+      source: draft.source,
       questions: draft.questions,
     );
     await repository.insertStudySet(imported);
@@ -123,8 +167,16 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> deleteStudySet(String setId) async {
+    final removedIds = {
+      for (final question in setById(setId)?.questions ?? const <Question>[])
+        question.id,
+    };
     await repository.deleteStudySet(setId);
     _studySets = _studySets.where((s) => s.id != setId).toList();
+    _questionStats = {
+      for (final entry in _questionStats.entries)
+        if (!removedIds.contains(entry.key)) entry.key: entry.value,
+    };
     notifyListeners();
   }
 
@@ -169,11 +221,35 @@ class LibraryController extends ChangeNotifier {
     final set = setById(setId);
     if (set == null) return;
     await repository.deleteQuestion(questionId);
+    _questionStats = {
+      for (final entry in _questionStats.entries)
+        if (entry.key != questionId) entry.key: entry.value,
+    };
     _replaceSet(
       set.copyWith(
         questions: set.questions.where((q) => q.id != questionId).toList(),
       ),
     );
+  }
+
+  /// Persists one answer attempt and refreshes dashboard mastery.
+  Future<void> recordQuestionAttempt(String questionId, bool correct) async {
+    final at = DateTime.now();
+    try {
+      await repository.recordQuestionAttempt(
+        questionId,
+        correct: correct,
+        at: at,
+      );
+    } catch (_) {
+      // Mastery is non-critical; a failed write must not break answering.
+      return;
+    }
+    _questionStats = {
+      ..._questionStats,
+      questionId: statsForQuestion(questionId).record(correct: correct, at: at),
+    };
+    notifyListeners();
   }
 
   /// Fresh id for a new question, exposed so the editor can build the model.

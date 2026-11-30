@@ -109,6 +109,7 @@ void main() {
           pdfPicker: const FakePdfPicker(),
           pdfTextService: const FakePdfTextService(),
           questionGenerator: const FakeQuestionGenerator(),
+          internetConnection: FakeInternetConnectionChecker(),
         ),
       ),
     );

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../controllers/quiz_controller.dart';
 import '../models/questions.dart';
+import '../services/feedback_sounds.dart';
 import 'math_text.dart';
 import 'session_summary.dart';
 
@@ -21,7 +24,20 @@ class ReelQuizFeed extends StatefulWidget {
   /// callers use it to mark the set as reviewed in the library.
   final VoidCallback? onCompleted;
 
-  const ReelQuizFeed({super.key, required this.studySet, this.onCompleted});
+  /// Production passes the asset-backed player; tests default to silence.
+  final FeedbackSounds feedbackSounds;
+
+  /// Called exactly once per accepted answer. The dashboard uses it to persist
+  /// mastery stats without putting repository code in the controller.
+  final void Function(Question question, bool correct)? onAnswered;
+
+  const ReelQuizFeed({
+    super.key,
+    required this.studySet,
+    this.onCompleted,
+    this.feedbackSounds = const SilentFeedbackSounds(),
+    this.onAnswered,
+  });
 
   @override
   State<ReelQuizFeed> createState() => _ReelQuizFeedState();
@@ -37,6 +53,7 @@ class _ReelQuizFeedState extends State<ReelQuizFeed> {
     super.initState();
     _controller = QuizController(studySet: widget.studySet);
     _pageController = PageController();
+    unawaited(widget.feedbackSounds.prepare());
   }
 
   @override
@@ -78,8 +95,8 @@ class _ReelQuizFeedState extends State<ReelQuizFeed> {
       body: PageView.builder(
         controller: _pageController,
         scrollDirection: Axis.vertical, // TikTok-style vertical reel
-        // Reset answer state for every freshly-snapped card; reaching the
-        // summary page records the session completion once.
+        // Page changes only update the current index; each card owns its
+        // answer. Reaching the summary records the session completion once.
         onPageChanged: _onPageChanged,
         // One extra page after the last question: the session summary.
         itemCount: _controller.questionCount + 1,
@@ -93,7 +110,10 @@ class _ReelQuizFeedState extends State<ReelQuizFeed> {
             );
           }
           return _QuizCard(
+            key: ValueKey('quiz-card-$index'),
             controller: _controller,
+            feedbackSounds: widget.feedbackSounds,
+            onAnswered: widget.onAnswered,
             pageIndex: index,
             isLast: index == _controller.questionCount - 1,
           );
@@ -106,11 +126,16 @@ class _ReelQuizFeedState extends State<ReelQuizFeed> {
 /// One full-screen quiz card in the reel.
 class _QuizCard extends StatelessWidget {
   final QuizController controller;
+  final FeedbackSounds feedbackSounds;
+  final void Function(Question question, bool correct)? onAnswered;
   final int pageIndex;
   final bool isLast;
 
   const _QuizCard({
+    super.key,
     required this.controller,
+    required this.feedbackSounds,
+    this.onAnswered,
     required this.pageIndex,
     required this.isLast,
   });
@@ -124,11 +149,19 @@ class _QuizCard extends StatelessWidget {
 
   Question get _question => controller.questionAt(pageIndex);
 
-  /// Sub-50 ms selection path: haptic fires first (non-blocking), then a
-  /// single guarded state update. Re-taps after lock are dropped instantly.
+  /// Sub-50 ms selection path: one guarded state update, then non-blocking
+  /// haptic/sound feedback. Re-taps after the lock are dropped instantly.
   void _onOptionTap(int optionIndex) {
+    final producedCorrectAnswer = optionIndex == _question.correctIndex;
+    final accepted = controller.selectAnswer(pageIndex, optionIndex);
+    if (!accepted) return; // locked page: no haptic, no sound
+    onAnswered?.call(_question, producedCorrectAnswer);
     HapticFeedback.mediumImpact();
-    controller.selectAnswer(optionIndex);
+    unawaited(
+      producedCorrectAnswer
+          ? feedbackSounds.playCorrect()
+          : feedbackSounds.playWrong(),
+    );
   }
 
   @override
@@ -138,8 +171,11 @@ class _QuizCard extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        final answered = controller.answered;
-        final selected = controller.selectedAnswer;
+        // Read this card's own answer. During a swipe the PageView builds the
+        // incoming card before onPageChanged fires, so controller-wide state
+        // would briefly leak the outgoing card's explanation into this one.
+        final answered = controller.isAnswered(pageIndex);
+        final selected = controller.selectedAnswerFor(pageIndex);
         final colors = Theme.of(context).colorScheme;
 
         return Stack(

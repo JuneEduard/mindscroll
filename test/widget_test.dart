@@ -12,6 +12,7 @@ import 'package:mindscroll/data/seed_content.dart';
 import 'package:mindscroll/main.dart';
 import 'package:mindscroll/models/note.dart';
 import 'package:mindscroll/models/questions.dart';
+import 'package:mindscroll/services/feedback_sounds.dart';
 import 'package:mindscroll/views/reel_quiz_feed.dart';
 
 import 'test_doubles.dart';
@@ -24,6 +25,8 @@ MindScroll hermeticApp(LibraryController library, {StreakController? streak}) =>
       pdfPicker: const FakePdfPicker(),
       pdfTextService: const FakePdfTextService(),
       questionGenerator: const FakeQuestionGenerator(),
+      internetConnection: FakeInternetConnectionChecker(),
+      feedbackSounds: const SilentFeedbackSounds(),
     );
 
 /// Hermetic app instance: LibraryController on the in-memory repository,
@@ -953,7 +956,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Correct!'), findsOneWidget);
 
-    // Swipe to next card → state resets (explanation hidden again).
+    // Swipe to next card → the next card starts unanswered.
     await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -962,5 +965,137 @@ void main() {
       find.text('Which programming language is Flutter primarily written in?'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('next card never reuses the previous explanation while swiping', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: ReelQuizFeed(studySet: seedStudySets[0])),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('StatelessWidget'));
+    await tester.pump();
+    expect(find.text('Correct!'), findsOneWidget);
+
+    // Start the page transition without settling it. The incoming card must
+    // not inherit the outgoing card's answered state.
+    await tester.drag(find.byType(PageView), const Offset(0, -220));
+    await tester.pump(const Duration(milliseconds: 16));
+
+    final nextCard = find.byKey(const ValueKey('quiz-card-1'));
+    expect(nextCard, findsOneWidget);
+    final explanation = tester.widget<AnimatedPositioned>(
+      find.descendant(of: nextCard, matching: find.byType(AnimatedPositioned)),
+    );
+    expect(explanation.bottom, -280);
+    expect(
+      find.descendant(of: nextCard, matching: find.text('Correct!')),
+      findsNothing,
+    );
+
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('answer sounds fire once per accepted selection', (
+    WidgetTester tester,
+  ) async {
+    final sounds = FakeFeedbackSounds();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReelQuizFeed(studySet: seedStudySets[0], feedbackSounds: sounds),
+      ),
+    );
+    await tester.pump();
+
+    expect(sounds.prepareCalls, 1);
+
+    // Correct answer on Q1.
+    await tester.tap(find.text('StatelessWidget'));
+    await tester.pump();
+    expect(sounds.correctCalls, 1);
+    expect(sounds.wrongCalls, 0);
+
+    // Re-tapping a locked option must not replay the sound.
+    await tester.tap(find.text('StatefulWidget'));
+    await tester.pump();
+    expect(sounds.correctCalls, 1);
+
+    // Wrong answer on Q2.
+    await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kotlin'));
+    await tester.pump();
+    expect(sounds.wrongCalls, 1);
+    expect(sounds.correctCalls, 1);
+  });
+
+  testWidgets('reel reports each accepted answer once for mastery', (
+    WidgetTester tester,
+  ) async {
+    final answers = <(String, bool)>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReelQuizFeed(
+          studySet: seedStudySets[0],
+          onAnswered: (question, correct) =>
+              answers.add((question.id, correct)),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('StatelessWidget'));
+    await tester.pump();
+    expect(answers, [('dart-1', true)]);
+
+    await tester.tap(find.text('StatefulWidget'));
+    await tester.pump();
+    expect(answers, [('dart-1', true)]);
+
+    await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kotlin'));
+    await tester.pump();
+    expect(answers, [('dart-1', true), ('dart-2', false)]);
+  });
+
+  testWidgets('swiping back preserves the answer and locks the card', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: ReelQuizFeed(studySet: seedStudySets[0])),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('StatelessWidget'));
+    await tester.pump();
+    expect(find.text('Correct!'), findsOneWidget);
+
+    await tester.fling(find.byType(PageView), const Offset(0, -400), 800);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Which programming language is Flutter primarily written in?'),
+      findsOneWidget,
+    );
+
+    await tester.fling(find.byType(PageView), const Offset(0, 400), 800);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Which widget cannot change its configuration once it is built?',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Correct!'), findsOneWidget);
+    expect(find.text('Swipe up for next'), findsOneWidget);
+
+    // The original answer is locked; tapping another option does nothing.
+    await tester.tap(find.text('StatefulWidget'));
+    await tester.pump();
+    expect(find.text('Correct!'), findsOneWidget);
+    expect(find.text('Not quite'), findsNothing);
   });
 }

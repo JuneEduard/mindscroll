@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/mastery.dart';
 import '../models/questions.dart';
 import '../theme/mindscroll_theme.dart';
 
@@ -13,10 +14,14 @@ class StudySetCard extends StatelessWidget {
     required this.studySet,
     required this.onStart,
     this.onAction,
+    this.mastery,
   });
 
   final StudySet studySet;
   final VoidCallback onStart;
+
+  /// 0.0–1.0 persisted set mastery; null means no question was attempted yet.
+  final double? mastery;
 
   /// Overflow-menu callback; when null the menu button is hidden.
   final ValueChanged<StudySetAction>? onAction;
@@ -24,7 +29,26 @@ class StudySetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final isAi = studySet.source == StudySetSource.pdfAi;
+    final isAi = studySet.source != StudySetSource.manual;
+    final badge = masteryBadgeFor(mastery);
+    final badgeColors = switch (badge) {
+      MasteryBadge.novice => (
+        colors.surfaceContainerHighest,
+        colors.onSurfaceVariant,
+      ),
+      MasteryBadge.intermediate => (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+      ),
+      MasteryBadge.advanced => (
+        colors.tertiaryContainer,
+        colors.onTertiaryContainer,
+      ),
+      MasteryBadge.expert => (
+        colors.primaryContainer,
+        colors.onPrimaryContainer,
+      ),
+    };
 
     return Container(
       constraints: const BoxConstraints(minHeight: 132),
@@ -92,6 +116,52 @@ class StudySetCard extends StatelessWidget {
                     fontSize: 11,
                     height: 14 / 11,
                     fontWeight: FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      'Mastery',
+                      style: inter(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColors.$1,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        badge.label,
+                        style: inter(
+                          color: badgeColors.$2,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: mastery ?? 0,
+                    minHeight: 4,
+                    backgroundColor: colors.surfaceContainerHighest,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      mastery != null && mastery! >= 0.75
+                          ? const Color(0xFF4CAF50)
+                          : colors.primary,
+                    ),
                   ),
                 ),
               ],

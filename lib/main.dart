@@ -8,6 +8,8 @@ import 'controllers/streak_controller.dart';
 import 'data/ai_settings_store.dart';
 import 'data/sqlite_library_repository.dart';
 import 'data/streak_store.dart';
+import 'services/feedback_sounds.dart';
+import 'services/internet_connection.dart';
 import 'services/pdf_picker.dart';
 import 'services/pdf_text_service.dart';
 import 'services/question_generator.dart';
@@ -26,6 +28,8 @@ Future<void> main() async {
   final questionGenerator = DeepSeekQuestionGenerator(
     transport: DartIoHttpTransport(),
   );
+  final internetConnection = DnsInternetConnectionChecker();
+  final feedbackSounds = AssetFeedbackSounds();
   runApp(
     MindScroll(
       library: library,
@@ -34,6 +38,8 @@ Future<void> main() async {
       pdfPicker: pdfPicker,
       pdfTextService: pdfTextService,
       questionGenerator: questionGenerator,
+      internetConnection: internetConnection,
+      feedbackSounds: feedbackSounds,
     ),
   );
 }
@@ -60,6 +66,8 @@ class MindScroll extends StatelessWidget {
     required this.pdfPicker,
     required this.pdfTextService,
     required this.questionGenerator,
+    required this.internetConnection,
+    required this.feedbackSounds,
   });
 
   final LibraryController library;
@@ -68,6 +76,8 @@ class MindScroll extends StatelessWidget {
   final PdfPicker pdfPicker;
   final PdfTextService pdfTextService;
   final QuestionGenerator questionGenerator;
+  final InternetConnectionChecker internetConnection;
+  final FeedbackSounds feedbackSounds;
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +98,8 @@ class MindScroll extends StatelessWidget {
         pdfPicker: pdfPicker,
         pdfTextService: pdfTextService,
         questionGenerator: questionGenerator,
+        internetConnection: internetConnection,
+        feedbackSounds: feedbackSounds,
       ),
     );
   }

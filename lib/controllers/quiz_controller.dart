@@ -13,12 +13,19 @@ class QuizController extends ChangeNotifier {
 
   QuizController({required this.studySet});
 
-  // ---- Active question state ----
-  int? _selectedAnswer; // null = unanswered (options unlocked)
-  bool _answered = false;
+  // ---- Per-question answer state ----
+  // pageIndex → selected option. Keeping one entry per page means an answer
+  // survives swiping away and back, and a page that has not been answered
+  // cannot inherit the previous page's explanation state while a swipe is
+  // still settling.
+  final Map<int, int> _answers = {};
 
-  bool get answered => _answered;
-  int? get selectedAnswer => _selectedAnswer;
+  bool isAnswered(int pageIndex) => _answers.containsKey(pageIndex);
+  int? selectedAnswerFor(int pageIndex) => _answers[pageIndex];
+
+  /// Convenience for the currently visible page.
+  bool get answered => isAnswered(_currentIndex);
+  int? get selectedAnswer => selectedAnswerFor(_currentIndex);
   int get questionCount => studySet.questions.length;
 
   Question questionAt(int index) => studySet.questions[index];
@@ -28,9 +35,8 @@ class QuizController extends ChangeNotifier {
   int get currentIndex => _currentIndex;
 
   // ---- Session state (Sprint 2 end screen) ----
-  // Per-page results survive resetQuestion(), so the summary page can
-  // aggregate them. The selection lock guarantees one answer per visit;
-  // revisiting a question and re-answering simply overwrites its result.
+  // Results are keyed by page and survive page changes, so the summary page
+  // can aggregate them. The per-page answer map is the selection lock.
   final Map<int, bool> _results = {};
   DateTime _startedAt = DateTime.now();
 
@@ -49,33 +55,28 @@ class QuizController extends ChangeNotifier {
 
   /// Clears all session state so the set can be replayed from scratch.
   void restartSession() {
+    _answers.clear();
     _results.clear();
     _startedAt = DateTime.now();
     _currentIndex = 0;
-    resetQuestion();
+    notifyListeners();
   }
 
-  /// Called by the PageView whenever the user snaps to a new card.
-  /// Resets answer state so every card starts fresh (unlocked).
+  /// Called by the PageView whenever the user snaps to a new card. Answer
+  /// state is page-scoped, so paging itself must not clear anything.
   void onPageChanged(int index) {
     _currentIndex = index;
-    resetQuestion();
   }
 
-  /// Lock-in selection logic. Guard clause keeps this < 50 ms:
-  /// once answered, taps are ignored and no notifyListeners is fired.
-  void selectAnswer(int optionIndex) {
-    if (_answered) return; // selection lock
-    _answered = true;
-    _selectedAnswer = optionIndex;
-    _results[_currentIndex] =
-        optionIndex == questionAt(_currentIndex).correctIndex;
+  /// Locks the answer for [pageIndex] and records its result.
+  ///
+  /// Returns false when that page was already answered; the guard keeps
+  /// repeated taps under 50 ms and emits no notification.
+  bool selectAnswer(int pageIndex, int optionIndex) {
+    if (isAnswered(pageIndex)) return false; // selection lock
+    _answers[pageIndex] = optionIndex;
+    _results[pageIndex] = optionIndex == questionAt(pageIndex).correctIndex;
     notifyListeners();
-  }
-
-  void resetQuestion() {
-    _answered = false;
-    _selectedAnswer = null;
-    notifyListeners();
+    return true;
   }
 }

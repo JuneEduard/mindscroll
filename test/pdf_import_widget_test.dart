@@ -8,6 +8,8 @@ import 'package:mindscroll/data/library_repository.dart';
 import 'package:mindscroll/models/ai_settings.dart';
 import 'package:mindscroll/models/question_draft.dart';
 import 'package:mindscroll/models/questions.dart';
+import 'package:mindscroll/services/feedback_sounds.dart';
+import 'package:mindscroll/services/internet_connection.dart';
 import 'package:mindscroll/services/pdf_picker.dart';
 import 'package:mindscroll/services/pdf_text_service.dart';
 import 'package:mindscroll/services/question_generator.dart';
@@ -17,7 +19,8 @@ import 'package:mindscroll/views/dashboard.dart';
 import 'package:mindscroll/views/pdf_import_screen.dart';
 import 'package:mindscroll/views/set_editor.dart';
 
-import 'test_doubles.dart' show emptyStreakController;
+import 'test_doubles.dart'
+    show FakeInternetConnectionChecker, emptyStreakController;
 
 Future<void> pumpAiSettings(WidgetTester tester, AiSettingsStore store) async {
   await tester.pumpWidget(
@@ -285,8 +288,10 @@ Future<void> pumpImport(
   required PdfPicker picker,
   required PdfTextService textService,
   required QuestionGenerator generator,
+  InternetConnectionChecker? internetConnection,
   StudySet? existingSet,
 }) async {
+  final checker = internetConnection ?? FakeInternetConnectionChecker();
   await tester.pumpWidget(
     MaterialApp(
       theme: mindScrollDarkTheme,
@@ -297,6 +302,7 @@ Future<void> pumpImport(
               picker: picker,
               textService: textService,
               generator: generator,
+              internetConnection: checker,
             )
           : PdfImportScreen.existingSet(
               library: library,
@@ -304,6 +310,7 @@ Future<void> pumpImport(
               picker: picker,
               textService: textService,
               generator: generator,
+              internetConnection: checker,
               setId: existingSet.id,
               setTitle: existingSet.title,
             ),
@@ -801,6 +808,8 @@ void importFlowTests() {
             pdfPicker: picker,
             pdfTextService: textService,
             questionGenerator: generator,
+            internetConnection: FakeInternetConnectionChecker(),
+            feedbackSounds: const SilentFeedbackSounds(),
           ),
         ),
       );
@@ -864,6 +873,111 @@ void importFlowTests() {
       expect(library.studySets, isEmpty);
     });
 
+    testWidgets(
+      'offline extraction shows the internet prompt and blocks generation',
+      (tester) async {
+        final library = await makeImportLibrary();
+        final generator = successfulGenerator();
+        final checker = FakeInternetConnectionChecker(online: false);
+        await pumpImport(
+          tester,
+          library: library,
+          store: await configuredSettingsStore(),
+          picker: FakePdfPicker(
+            () async => const [
+              PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+            ],
+          ),
+          textService: FakePdfTextService(
+            (_) async => const PreparedPdfText('Course text', false),
+          ),
+          generator: generator,
+          internetConnection: checker,
+        );
+
+        await choosePdf(tester);
+
+        expect(checker.checks, greaterThanOrEqualTo(1));
+        expect(find.text('Please connect to the internet'), findsOneWidget);
+        expect(find.text('PDF text ready'), findsNothing);
+
+        await tester.ensureVisible(find.text('Generate questions'));
+        await tester.tap(find.text('Generate questions'));
+        await tester.pumpAndSettle();
+
+        expect(generator.calls, 0);
+        expect(find.text('Please connect to the internet'), findsOneWidget);
+      },
+    );
+
+    testWidgets('connection loss after extraction blocks before the AI call', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      final generator = successfulGenerator();
+      final checker = FakeInternetConnectionChecker();
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: FakePdfPicker(
+          () async => const [
+            PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+          ],
+        ),
+        textService: FakePdfTextService(
+          (_) async => const PreparedPdfText('Course text', false),
+        ),
+        generator: generator,
+        internetConnection: checker,
+      );
+
+      await choosePdf(tester);
+      expect(find.text('PDF text ready'), findsOneWidget);
+
+      checker.online = false;
+      await tester.ensureVisible(find.text('Generate questions'));
+      await tester.tap(find.text('Generate questions'));
+      await tester.pumpAndSettle();
+
+      expect(generator.calls, 0);
+      expect(find.text('Please connect to the internet'), findsOneWidget);
+    });
+
+    testWidgets('reconnecting allows generation without reselecting PDFs', (
+      tester,
+    ) async {
+      final library = await makeImportLibrary();
+      final generator = successfulGenerator();
+      final checker = FakeInternetConnectionChecker(online: false);
+      await pumpImport(
+        tester,
+        library: library,
+        store: await configuredSettingsStore(),
+        picker: FakePdfPicker(
+          () async => const [
+            PickedPdf(name: 'COMP4521.pdf', path: '/course.pdf'),
+          ],
+        ),
+        textService: FakePdfTextService(
+          (_) async => const PreparedPdfText('Course text', false),
+        ),
+        generator: generator,
+        internetConnection: checker,
+      );
+
+      await choosePdf(tester);
+      expect(find.text('Please connect to the internet'), findsOneWidget);
+
+      checker.online = true;
+      await tester.ensureVisible(find.text('Generate questions'));
+      await tester.tap(find.text('Generate questions'));
+      await tester.pumpAndSettle();
+
+      expect(generator.calls, 1);
+      expect(find.text('AI draft'), findsOneWidget);
+    });
+
     testWidgets('missing API key shows settings guidance and saves nothing', (
       tester,
     ) async {
@@ -917,6 +1031,8 @@ void importFlowTests() {
                 (_) async => const PreparedPdfText('Course text', false),
               ),
               questionGenerator: successfulGenerator(),
+              internetConnection: FakeInternetConnectionChecker(),
+              feedbackSounds: const SilentFeedbackSounds(),
             ),
           ),
         );
@@ -1682,6 +1798,8 @@ void importFlowTests() {
               (_) async => const PreparedPdfText('Text', false),
             ),
             questionGenerator: successfulGenerator(),
+            internetConnection: FakeInternetConnectionChecker(),
+            feedbackSounds: const SilentFeedbackSounds(),
           ),
         ),
       );
@@ -1722,6 +1840,8 @@ void importFlowTests() {
               (_) async => const PreparedPdfText('Text', false),
             ),
             questionGenerator: successfulGenerator(),
+            internetConnection: FakeInternetConnectionChecker(),
+            feedbackSounds: const SilentFeedbackSounds(),
           ),
         ),
       );
@@ -1782,6 +1902,8 @@ void importFlowTests() {
                 (path) async => PreparedPdfText('Text from $path', false),
               ),
               questionGenerator: generator,
+              internetConnection: FakeInternetConnectionChecker(),
+              feedbackSounds: const SilentFeedbackSounds(),
             ),
           ),
         );

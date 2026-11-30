@@ -50,3 +50,11 @@ app.*.map.json
 
 # Figma Make exports (design snapshots, not app source)
 /Figma/
+
+# Final report deliverables (kept out of version control)
+/docs/final-report*
+/final-report*
+
+# Report drafts. Keep only the final complete DOCX and PDF.
+/docs/COMP4521 - Final Report*.docx
+!/docs/COMP4521 - Final Report - complete.docx

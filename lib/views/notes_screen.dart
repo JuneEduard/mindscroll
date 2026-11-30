@@ -4,16 +4,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
 import '../controllers/library_controller.dart';
+import '../data/ai_settings_store.dart';
 import '../models/note.dart';
+import '../services/internet_connection.dart';
+import '../services/question_generator.dart';
 import '../theme/mindscroll_theme.dart';
+import 'note_quiz_destination_sheet.dart';
+import 'note_quiz_screen.dart';
 
 /// Notes tab (bottom-nav index 1) — rich-text notes with optional folders.
 /// Rendered as the dashboard's body, so it is NOT a Scaffold: the dashboard
 /// owns the Scaffold and the bottom navigation bar.
 class NotesScreen extends StatelessWidget {
-  const NotesScreen({super.key, required this.library});
+  const NotesScreen({
+    super.key,
+    required this.library,
+    required this.settingsStore,
+    required this.questionGenerator,
+    required this.internetConnection,
+  });
 
   final LibraryController library;
+  final AiSettingsStore settingsStore;
+  final QuestionGenerator questionGenerator;
+  final InternetConnectionChecker internetConnection;
 
   static String _formatEdited(DateTime updatedAt) {
     final now = DateTime.now();
@@ -43,9 +57,40 @@ class NotesScreen extends StatelessWidget {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => NoteEditorScreen(existing: existing, library: library),
+        builder: (_) => NoteEditorScreen(
+          existing: existing,
+          library: library,
+          settingsStore: settingsStore,
+          questionGenerator: questionGenerator,
+          internetConnection: internetConnection,
+        ),
       ),
     );
+  }
+
+  Future<void> _openNoteQuiz(BuildContext context, Note note) async {
+    final destination = await showNoteQuizDestinationSheet(context, library);
+    if (destination == null || !context.mounted) return;
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NoteQuizScreen(
+          title: note.title,
+          body: note.body,
+          folderId: destination.studySet?.folderId ?? destination.folderId,
+          targetSet: destination.studySet,
+          library: library,
+          settingsStore: settingsStore,
+          generator: questionGenerator,
+          internetConnection: internetConnection,
+        ),
+      ),
+    );
+    if (result != null && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result)));
+    }
   }
 
   Future<void> _confirmDelete(BuildContext context, Note note) async {
@@ -191,6 +236,8 @@ class NotesScreen extends StatelessWidget {
                               ),
                               onEdit: () =>
                                   _openEditor(context, existing: notes[index]),
+                              onAddToDestination: () =>
+                                  _openNoteQuiz(context, notes[index]),
                               onDelete: () =>
                                   _confirmDelete(context, notes[index]),
                             ),
@@ -215,12 +262,14 @@ class _NoteCard extends StatelessWidget {
     required this.note,
     required this.editedLabel,
     required this.onEdit,
+    required this.onAddToDestination,
     required this.onDelete,
   });
 
   final Note note;
   final String editedLabel;
   final VoidCallback onEdit;
+  final VoidCallback onAddToDestination;
   final VoidCallback onDelete;
 
   @override
@@ -275,9 +324,17 @@ class _NoteCard extends StatelessWidget {
               color: colors.onSurfaceVariant,
               size: 20,
             ),
-            onSelected: (action) => action == 'edit' ? onEdit() : onDelete(),
+            onSelected: (action) {
+              if (action == 'edit') onEdit();
+              if (action == 'add') onAddToDestination();
+              if (action == 'delete') onDelete();
+            },
             itemBuilder: (context) => const [
               PopupMenuItem(value: 'edit', child: Text('Edit')),
+              PopupMenuItem(
+                value: 'add',
+                child: Text('Add to study set / folder'),
+              ),
               PopupMenuItem(value: 'delete', child: Text('Delete')),
             ],
           ),
@@ -293,11 +350,17 @@ class NoteEditorScreen extends StatefulWidget {
     super.key,
     required this.existing,
     required this.library,
+    required this.settingsStore,
+    required this.questionGenerator,
+    required this.internetConnection,
   });
 
   /// Null when creating a new note.
   final Note? existing;
   final LibraryController library;
+  final AiSettingsStore settingsStore;
+  final QuestionGenerator questionGenerator;
+  final InternetConnectionChecker internetConnection;
 
   @override
   State<NoteEditorScreen> createState() => _NoteEditorScreenState();
@@ -420,6 +483,40 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
+  Future<void> _addToDestination() async {
+    if (_plainBody.trim().isEmpty && _titleController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Write something first')));
+      return;
+    }
+    final destination = await showNoteQuizDestinationSheet(
+      context,
+      widget.library,
+    );
+    if (destination == null || !mounted) return;
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NoteQuizScreen(
+          title: _titleController.text.trim(),
+          body: _plainBody,
+          folderId: destination.studySet?.folderId ?? destination.folderId,
+          targetSet: destination.studySet,
+          library: widget.library,
+          settingsStore: widget.settingsStore,
+          generator: widget.questionGenerator,
+          internetConnection: widget.internetConnection,
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result)));
+    }
+  }
+
   Future<void> _delete() async {
     final id = _savedNoteId;
     if (id == null) return;
@@ -527,9 +624,15 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           PopupMenuButton<String>(
             tooltip: 'More options',
             onSelected: (action) {
+              if (action == 'generate') _addToDestination();
               if (action == 'delete') _delete();
             },
             itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'generate',
+                enabled: _plainBody.trim().isNotEmpty,
+                child: const Text('Add to study set / folder'),
+              ),
               PopupMenuItem(
                 value: 'delete',
                 enabled: _savedNoteId != null,

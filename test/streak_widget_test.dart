@@ -7,6 +7,7 @@ import 'package:mindscroll/data/library_repository.dart';
 import 'package:mindscroll/data/streak_store.dart';
 import 'package:mindscroll/main.dart';
 import 'package:mindscroll/models/streak.dart';
+import 'package:mindscroll/services/feedback_sounds.dart';
 import 'package:mindscroll/views/streak_details_sheet.dart';
 
 import 'test_doubles.dart';
@@ -42,6 +43,8 @@ Future<LibraryController> pumpStreakApp(
       pdfPicker: const FakePdfPicker(),
       pdfTextService: const FakePdfTextService(),
       questionGenerator: const FakeQuestionGenerator(),
+      internetConnection: FakeInternetConnectionChecker(),
+      feedbackSounds: const SilentFeedbackSounds(),
       streak: streak,
     ),
   );

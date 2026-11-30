@@ -4,6 +4,7 @@ import '../controllers/library_controller.dart';
 import '../data/ai_settings_store.dart';
 import '../models/question_draft.dart';
 import '../models/questions.dart';
+import '../services/internet_connection.dart';
 import '../services/pdf_picker.dart';
 import '../services/pdf_text_service.dart';
 import '../services/question_generator.dart';
@@ -23,6 +24,7 @@ class PdfImportScreen extends StatefulWidget {
     required this.picker,
     required this.textService,
     required this.generator,
+    required this.internetConnection,
   }) : mode = PdfImportMode.newSet,
        existingSetId = null,
        existingSetTitle = null;
@@ -34,6 +36,7 @@ class PdfImportScreen extends StatefulWidget {
     required this.picker,
     required this.textService,
     required this.generator,
+    required this.internetConnection,
     required String setId,
     required String setTitle,
   }) : mode = PdfImportMode.existingSet,
@@ -45,6 +48,7 @@ class PdfImportScreen extends StatefulWidget {
   final PdfPicker picker;
   final PdfTextService textService;
   final QuestionGenerator generator;
+  final InternetConnectionChecker internetConnection;
   final PdfImportMode mode;
   final String? existingSetId;
   final String? existingSetTitle;
@@ -57,6 +61,8 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
   static const _defaultTitle = 'PDF study set';
   static const _successColor = Color(0xFF4CAF50);
   static const _warningColor = Color(0xFFE7CA8E);
+  static const _readyStatus = 'PDF text ready';
+  static const _offlineStatus = 'Please connect to the internet';
 
   late final _titleController = TextEditingController(text: _defaultTitle);
   late final _countController = TextEditingController(text: '10');
@@ -72,6 +78,7 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
   bool _picking = false;
   bool _saving = false;
   bool _truncated = false;
+  int _connectionCheckId = 0;
   String _status = 'Select 1–10 PDFs to extract their text.';
   String? _error;
 
@@ -192,26 +199,21 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
         return;
       }
     }
-    _applyPreparedDocuments(files);
+    await _applyPreparedDocuments(files);
   }
 
-  void _applyPreparedDocuments(List<PickedPdf> files) {
+  Future<void> _applyPreparedDocuments(List<PickedPdf> files) async {
     if (!mounted) return;
+    final checkId = ++_connectionCheckId;
+    late final PreparedPdfText prepared;
     try {
-      final prepared = prepareCombinedPdfText([
+      prepared = prepareCombinedPdfText([
         for (final file in files)
           PreparedPdfDocument(
             file: file,
             prepared: _preparedByPath[file.path]!,
           ),
       ]);
-      setState(() {
-        _preparedText = prepared;
-        _truncated = prepared.truncated;
-        _phase = _PdfImportPhase.ready;
-        _status = 'PDF text ready';
-        _error = null;
-      });
     } catch (error) {
       setState(() {
         _phase = _PdfImportPhase.idle;
@@ -219,7 +221,28 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
         _status = 'Extraction failed';
         _error = error.toString();
       });
+      return;
     }
+
+    setState(() {
+      _preparedText = prepared;
+      _truncated = prepared.truncated;
+      _phase = _PdfImportPhase.extracting;
+      _status = 'Checking connection…';
+      _error = null;
+    });
+
+    bool online;
+    try {
+      online = await widget.internetConnection.isOnline();
+    } catch (_) {
+      online = false;
+    }
+    if (!mounted || checkId != _connectionCheckId) return;
+    setState(() {
+      _phase = _PdfImportPhase.ready;
+      _status = online ? _readyStatus : _offlineStatus;
+    });
   }
 
   Future<void> _removePdf(PickedPdf file) async {
@@ -269,7 +292,7 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
     if (remaining.every(
       (selected) => _preparedByPath.containsKey(selected.path),
     )) {
-      _applyPreparedDocuments(remaining);
+      await _applyPreparedDocuments(remaining);
       return;
     }
 
@@ -318,6 +341,29 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
     }
     if (count == null || count < 5 || count > _maxQuestions) {
       setState(() => _error = 'Choose between 5 and $_maxQuestions questions');
+      return;
+    }
+
+    // Re-check every time: the device can lose connectivity after the PDF was
+    // extracted, and we should not wait for the AI request to time out.
+    setState(() {
+      _phase = _PdfImportPhase.generating;
+      _status = 'Checking connection…';
+      _error = null;
+    });
+    bool online;
+    try {
+      online = await widget.internetConnection.isOnline();
+    } catch (_) {
+      online = false;
+    }
+    if (!mounted) return;
+    if (!online) {
+      setState(() {
+        _phase = _PdfImportPhase.ready;
+        _status = _offlineStatus;
+        _error = null;
+      });
       return;
     }
 
@@ -686,20 +732,30 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                else if (_status == 'PDF text ready')
+                else if (_status == _readyStatus)
                   const Icon(
                     Icons.check_circle_outline,
                     color: _successColor,
                     size: 16,
+                  )
+                else if (_status == _offlineStatus)
+                  const Icon(
+                    Icons.wifi_off_rounded,
+                    color: _warningColor,
+                    size: 16,
                   ),
-                if (_isBusy || _status == 'PDF text ready')
+                if (_isBusy ||
+                    _status == _readyStatus ||
+                    _status == _offlineStatus)
                   const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _status,
                     style: inter(
-                      color: _status == 'PDF text ready'
+                      color: _status == _readyStatus
                           ? _successColor
+                          : _status == _offlineStatus
+                          ? _warningColor
                           : colors.onSurfaceVariant,
                       fontSize: 12,
                     ),
